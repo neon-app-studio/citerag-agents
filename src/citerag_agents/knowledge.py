@@ -13,11 +13,13 @@ from citerag.chunking import verse_chunks
 from citerag.corpus import load_jsonl
 from citerag.index import BM25
 from citerag.refs import RefParser
+from citerag.retrieve import rrf
 
 from . import guardrails
 from .config import NOT_FOUND_TEXT, SEARCH_K_MAX, corpus_path
 from .llm import NOT_FOUND, Completion, build_model_messages, load_llm
 from .observe import Timer, log_event, new_request_id
+from .synonyms import expansion_terms
 from .textutil import word_count
 
 
@@ -68,6 +70,13 @@ class Knowledge:
         chunks = verse_chunks(corpus)
         return cls(corpus, chunks, BM25(chunks), llm)
 
+    def _bm25_ranked(self, query: str) -> list[tuple[str, float]]:
+        pool = sorted(self.bm25.top(query, len(self.chunks)), key=lambda item: (-item[1], item[0]))
+        ranked = []
+        for cid, score in pool:
+            ranked.append((self._by_cid[cid].uids[0], score))
+        return ranked
+
     def search(self, query: str, k: int = 5) -> dict:
         """Reference hits first, then BM25. k is the maximum number of passages."""
         if k < 1 or k > SEARCH_K_MAX:
@@ -97,10 +106,16 @@ class Knowledge:
                 }
         # All positive BM25 rows, then (-score, chunk id). citerag's BM25.top uses
         # argpartition, whose tie order is not stable across machines.
-        pool = sorted(self.bm25.top(query, len(self.chunks)), key=lambda item: (-item[1], item[0]))
-        for cid, score in pool:
-            chunk = self._by_cid[cid]
-            uid = chunk.uids[0]
+        # Synonym terms are a second ranking, fused with reciprocal rank fusion,
+        # so they can surface a paraphrase without replacing a direct match.
+        extra = expansion_terms(query)
+        base = self._bm25_ranked(query)
+        if extra:
+            expanded = self._bm25_ranked(" ".join(extra))
+            ranked = rrf([[uid for uid, _ in base], [uid for uid, _ in expanded]])
+        else:
+            ranked = base
+        for uid, score in ranked:
             if uid in seen:
                 continue
             unit = self.corpus.by_uid[uid]
@@ -252,6 +267,7 @@ class Knowledge:
                     "overlap": (verdict["support"][0]["overlap"] if verdict["support"] else 0.0),
                 }
             )
+        self._support_across_cited_verses(checks)
         problems = []
         if listed["unparsed"]:
             problems.append("unparsed_citation")
@@ -276,6 +292,32 @@ class Knowledge:
             "unparsed": listed["unparsed"],
             "citation_report": report,
         }
+
+    def _support_across_cited_verses(self, checks: list[dict]) -> None:
+        """A quote that spans two cited verses can fail a per-verse overlap check.
+
+        If the claim is supported by the cited verses joined together, keep the
+        citations. A claim that matches none of them still fails.
+        """
+        groups: dict[str, list[dict]] = {}
+        for check in checks:
+            groups.setdefault(check["claim"], []).append(check)
+        for claim, group in groups.items():
+            if not claim or all(check["supports"] for check in group):
+                continue
+            texts = []
+            for check in group:
+                unit = self.corpus.by_uid.get(check["uid"])
+                if unit is not None:
+                    texts.append(unit.text_index)
+            combined = guardrails.supports_claim(claim, " ".join(texts))
+            if not combined["supports"]:
+                continue
+            for check in group:
+                if check["exists"]:
+                    check["supports"] = True
+                    check["reason"] = "supported"
+                    check["overlap"] = combined["overlap"]
 
     def answer(self, question: str) -> dict:
         timer = Timer()
@@ -347,6 +389,12 @@ class Knowledge:
         else:
             completion_view = completion.as_dict()
         latency_ms = timer.ms()
+        if withheld is not None:
+            draft = withheld
+        elif completion is not None:
+            draft = completion.text
+        else:
+            draft = ""
         result = {
             "ok": outcome == "answered",
             "request_id": request_id,
@@ -354,6 +402,7 @@ class Knowledge:
             "outcome": outcome,
             "reason": reason,
             "answer": answer,
+            "draft": draft,
             "route": route,
             "passages": passages,
             "review": review,

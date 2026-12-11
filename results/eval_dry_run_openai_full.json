@@ -3,23 +3,23 @@
   "pass_fail": "not_run",
   "provider": "openai",
   "model": "gpt-6.2-sol",
-  "retriever": "citerag BM25 (rank-bm25) plus reference router",
-  "retrieval_note": "BM25 on the loaded corpus, not citerag's dense plus rerank index. That index is not in the repo. Building it downloads local embedding models and is not part of this command.",
+  "retriever": "citerag BM25 plus reference router, with KJV synonym expansion (RRF)",
+  "retrieval_note": "BM25 on the loaded corpus, plus a small modern-to-KJV synonym list fused with reciprocal rank fusion. Not citerag's dense plus rerank index. That index is not in the repo.",
   "corpus_source": "scrollmapper/bible_databases formats/json/KJV.json (public domain, not committed)",
   "corpus_verses": 31102,
   "api_calls_made": 0,
   "n_questions": 40,
   "draft_calls": 33,
   "judge_calls": 33,
-  "prompt_tokens_estimate": 87705,
+  "prompt_tokens_estimate": 90739,
   "assumed_completion_tokens": 4488,
   "token_method": "tiktoken_o200k_base_estimate",
   "price_usd_per_million": {
     "input": 2.0,
     "output": 10.0
   },
-  "estimated_cost_usd": 0.22029,
-  "ceiling_cost_usd": 0.31797,
+  "estimated_cost_usd": 0.226358,
+  "ceiling_cost_usd": 0.324038,
   "cap_usd": 3.0,
   "under_cap": true,
   "assumptions": "One draft call and one relevance call for every question that is not blocked and that retrieves at least one verse. Completion tokens are assumed (120 draft, 16 judge), not measured. The ceiling prices every call at its max_completion_tokens. A NOT_FOUND draft skips the judge, so a real bill can be lower. Input tokens are tiktoken o200k_base, not the API's tokenizer.",
@@ -27,199 +27,199 @@
     {
       "id": "q01",
       "api_calls": 2,
-      "draft_prompt_tokens": 1128,
+      "draft_prompt_tokens": 1217,
       "judge_prompt_tokens": 1081
     },
     {
       "id": "q02",
       "api_calls": 2,
-      "draft_prompt_tokens": 1440,
+      "draft_prompt_tokens": 1529,
       "judge_prompt_tokens": 1365
     },
     {
       "id": "q03",
       "api_calls": 2,
-      "draft_prompt_tokens": 844,
+      "draft_prompt_tokens": 933,
       "judge_prompt_tokens": 763
     },
     {
       "id": "q04",
       "api_calls": 2,
-      "draft_prompt_tokens": 1514,
+      "draft_prompt_tokens": 1603,
       "judge_prompt_tokens": 1423
     },
     {
       "id": "q05",
       "api_calls": 2,
-      "draft_prompt_tokens": 1469,
+      "draft_prompt_tokens": 1558,
       "judge_prompt_tokens": 1399
     },
     {
       "id": "q06",
       "api_calls": 2,
-      "draft_prompt_tokens": 1113,
+      "draft_prompt_tokens": 1202,
       "judge_prompt_tokens": 1054
     },
     {
       "id": "q07",
       "api_calls": 2,
-      "draft_prompt_tokens": 1562,
+      "draft_prompt_tokens": 1651,
       "judge_prompt_tokens": 1483
     },
     {
       "id": "q08",
       "api_calls": 2,
-      "draft_prompt_tokens": 1565,
+      "draft_prompt_tokens": 1654,
       "judge_prompt_tokens": 1479
     },
     {
       "id": "q09",
       "api_calls": 2,
-      "draft_prompt_tokens": 932,
+      "draft_prompt_tokens": 1021,
       "judge_prompt_tokens": 860
     },
     {
       "id": "q10",
       "api_calls": 2,
-      "draft_prompt_tokens": 1304,
+      "draft_prompt_tokens": 1393,
       "judge_prompt_tokens": 1253
     },
     {
       "id": "q11",
       "api_calls": 2,
-      "draft_prompt_tokens": 1644,
+      "draft_prompt_tokens": 1733,
       "judge_prompt_tokens": 1589
     },
     {
       "id": "q12",
       "api_calls": 2,
-      "draft_prompt_tokens": 1419,
+      "draft_prompt_tokens": 1508,
       "judge_prompt_tokens": 1350
     },
     {
       "id": "q13",
       "api_calls": 2,
-      "draft_prompt_tokens": 1547,
+      "draft_prompt_tokens": 1636,
       "judge_prompt_tokens": 1480
     },
     {
       "id": "q14",
       "api_calls": 2,
-      "draft_prompt_tokens": 1389,
+      "draft_prompt_tokens": 1478,
       "judge_prompt_tokens": 1334
     },
     {
       "id": "q15",
       "api_calls": 2,
-      "draft_prompt_tokens": 951,
+      "draft_prompt_tokens": 1040,
       "judge_prompt_tokens": 911
     },
     {
       "id": "q16",
       "api_calls": 2,
-      "draft_prompt_tokens": 1475,
+      "draft_prompt_tokens": 1564,
       "judge_prompt_tokens": 1422
     },
     {
       "id": "q17",
       "api_calls": 2,
-      "draft_prompt_tokens": 1322,
+      "draft_prompt_tokens": 1411,
       "judge_prompt_tokens": 1242
     },
     {
       "id": "q18",
       "api_calls": 2,
-      "draft_prompt_tokens": 1433,
+      "draft_prompt_tokens": 1522,
       "judge_prompt_tokens": 1380
     },
     {
       "id": "q19",
       "api_calls": 2,
-      "draft_prompt_tokens": 1395,
+      "draft_prompt_tokens": 1484,
       "judge_prompt_tokens": 1337
     },
     {
       "id": "q20",
       "api_calls": 2,
-      "draft_prompt_tokens": 1569,
+      "draft_prompt_tokens": 1658,
       "judge_prompt_tokens": 1514
     },
     {
       "id": "q21",
       "api_calls": 2,
-      "draft_prompt_tokens": 1237,
+      "draft_prompt_tokens": 1326,
       "judge_prompt_tokens": 1169
     },
     {
       "id": "q22",
       "api_calls": 2,
-      "draft_prompt_tokens": 1566,
+      "draft_prompt_tokens": 1655,
       "judge_prompt_tokens": 1515
     },
     {
       "id": "q23",
       "api_calls": 2,
-      "draft_prompt_tokens": 1402,
+      "draft_prompt_tokens": 1491,
       "judge_prompt_tokens": 1317
     },
     {
       "id": "q24",
       "api_calls": 2,
-      "draft_prompt_tokens": 1447,
+      "draft_prompt_tokens": 1536,
       "judge_prompt_tokens": 1362
     },
     {
       "id": "q25",
       "api_calls": 2,
-      "draft_prompt_tokens": 1460,
+      "draft_prompt_tokens": 1549,
       "judge_prompt_tokens": 1402
     },
     {
       "id": "q26",
       "api_calls": 2,
-      "draft_prompt_tokens": 1584,
+      "draft_prompt_tokens": 1673,
       "judge_prompt_tokens": 1513
     },
     {
       "id": "q27",
       "api_calls": 2,
-      "draft_prompt_tokens": 735,
+      "draft_prompt_tokens": 824,
       "judge_prompt_tokens": 663
     },
     {
       "id": "q28",
       "api_calls": 2,
-      "draft_prompt_tokens": 1386,
+      "draft_prompt_tokens": 1475,
       "judge_prompt_tokens": 1318
     },
     {
       "id": "q29",
       "api_calls": 2,
-      "draft_prompt_tokens": 1339,
+      "draft_prompt_tokens": 1428,
       "judge_prompt_tokens": 1261
     },
     {
       "id": "q30",
       "api_calls": 2,
-      "draft_prompt_tokens": 1492,
-      "judge_prompt_tokens": 1423
+      "draft_prompt_tokens": 1667,
+      "judge_prompt_tokens": 1509
     },
     {
       "id": "q31",
       "api_calls": 2,
-      "draft_prompt_tokens": 1416,
-      "judge_prompt_tokens": 1337
+      "draft_prompt_tokens": 1464,
+      "judge_prompt_tokens": 1303
     },
     {
       "id": "q32",
       "api_calls": 2,
-      "draft_prompt_tokens": 1347,
+      "draft_prompt_tokens": 1436,
       "judge_prompt_tokens": 1270
     },
     {
       "id": "q33",
       "api_calls": 2,
-      "draft_prompt_tokens": 1546,
+      "draft_prompt_tokens": 1635,
       "judge_prompt_tokens": 1464
     },
     {

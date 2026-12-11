@@ -151,7 +151,7 @@ def evaluate(knowledge: Knowledge | None = None) -> dict:
         "corpus_verses": len(knowledge.corpus),
         "corpus": "vendor/citerag/tests/fixtures/mini_kjv.jsonl",
         "citerag_commit": _citerag_commit(),
-        "retriever": "citerag BM25 (rank-bm25) plus reference router",
+        "retriever": "citerag BM25 plus reference router, with KJV synonym expansion (RRF)",
         "llm": "stub-quote-v1",
         "support_rule": "contiguous quote, or at least half of the claim's content words appear in the verse",
         "min_question_overlap_to_answer": 2,
@@ -218,7 +218,7 @@ def render_table(report: dict) -> str:
         "| Metric | Result |",
         "|---|---|",
         f"| Corpus | {report['corpus_verses']} verses, citerag test fixture |",
-        "| Retriever | citerag BM25 plus reference router |",
+        "| Retriever | citerag BM25, reference router, KJV synonym expansion |",
         "| Answer model | deterministic stub, no API call |",
         f"| Questions | {report['n_questions']} |",
         f"| Answerable questions | {n} |",
@@ -366,11 +366,11 @@ def estimate_openai(knowledge: Knowledge, questions: list[dict] | None = None) -
         "pass_fail": "not_run",
         "provider": "openai",
         "model": model,
-        "retriever": "citerag BM25 (rank-bm25) plus reference router",
+        "retriever": "citerag BM25 plus reference router, with KJV synonym expansion (RRF)",
         "retrieval_note": (
-            "BM25 on the loaded corpus, not citerag's dense plus rerank index. "
-            "That index is not in the repo. Building it downloads local embedding models "
-            "and is not part of this command."
+            "BM25 on the loaded corpus, plus a small modern-to-KJV synonym list fused "
+            "with reciprocal rank fusion. Not citerag's dense plus rerank index. "
+            "That index is not in the repo."
         ),
         "corpus_source": "scrollmapper/bible_databases formats/json/KJV.json (public domain, not committed)",
         "corpus_verses": len(knowledge.corpus),
@@ -435,6 +435,7 @@ def evaluate_openai(knowledge: Knowledge, dry_run: bool = False) -> dict:
                 cited = [check["uid"] for check in result["review"]["checks"]]
             found = knowledge.search(item["question"], k=8)
             ranked = [passage["uid"] for passage in found["passages"]]
+            gold_set = set(gold)
             usage = result["usage"]
             if relevance and relevance.get("usage"):
                 extra = relevance["usage"]
@@ -452,9 +453,12 @@ def evaluate_openai(knowledge: Knowledge, dry_run: bool = False) -> dict:
                     "gold": gold,
                     "outcome": result["outcome"],
                     "reason": result["reason"],
+                    "draft": result.get("draft") or "",
                     "cited": cited,
-                    "ranked": ranked[:5],
-                    "hit_at_5": hit_at_k(ranked, set(gold), 5) if gold else None,
+                    "ranked": ranked,
+                    "hit_at_1": hit_at_k(ranked, gold_set, 1) if gold else None,
+                    "hit_at_5": hit_at_k(ranked, gold_set, 5) if gold else None,
+                    "mrr": round(reciprocal_rank(ranked, gold_set), 4) if gold else None,
                     "prompt_tokens": usage["prompt_tokens"],
                     "completion_tokens": usage["completion_tokens"],
                     "cost_usd": usage["cost_usd"],
@@ -468,6 +472,16 @@ def evaluate_openai(knowledge: Knowledge, dry_run: bool = False) -> dict:
     should_refuse = [row["expect"] == "refuse" for row in rows]
     did_refuse = [row["outcome"] != "answered" for row in rows]
     refusal = refusal_scores(should_refuse, did_refuse) if rows else {}
+    retrieval = {}
+    if answerable:
+        retrieval = {
+            "n_answerable": len(answerable),
+            "hit_at_1_count": int(sum(row["hit_at_1"] for row in answerable)),
+            "hit_at_5_count": int(sum(row["hit_at_5"] for row in answerable)),
+            "hit_at_1": round(sum(row["hit_at_1"] for row in answerable) / len(answerable), 4),
+            "hit_at_5": round(sum(row["hit_at_5"] for row in answerable) / len(answerable), 4),
+            "mrr": round(sum(row["mrr"] for row in answerable) / len(answerable), 4),
+        }
     misses = [
         row["id"]
         for row in rows
@@ -481,11 +495,12 @@ def evaluate_openai(knowledge: Knowledge, dry_run: bool = False) -> dict:
         "abort_reason": aborted,
         "provider": "openai",
         "model": llm.model,
-        "retriever": "citerag BM25 (rank-bm25) plus reference router",
+        "retriever": "citerag BM25 plus reference router, with KJV synonym expansion (RRF)",
         "corpus_verses": len(knowledge.corpus),
         "n_questions": len(questions),
         "n_scored": len(rows),
         "misses": misses,
+        "retrieval": retrieval,
         "refusal": {key: (round(value, 4) if isinstance(value, float) else value) for key, value in refusal.items()},
         "answerable_answered": sum(1 for row in answerable if row["outcome"] == "answered"),
         "answerable": len(answerable),
@@ -525,26 +540,59 @@ def render_openai_markdown(report: dict) -> str:
             ]
         )
     usage = report["usage"]
-    return "\n".join(
-        [
-            "# Paid full-KJV eval",
-            "",
-            "| Field | Value |",
-            "|---|---|",
-            f"| Status | {report['status']} |",
-            f"| Pass/fail | {report['pass_fail']} |",
-            f"| Model | {report['model']} |",
-            f"| Retriever | {report['retriever']} |",
-            f"| Verses | {report['corpus_verses']} |",
-            f"| Scored questions | {report['n_scored']}/{report['n_questions']} |",
-            f"| Answerable answered | {report['answerable_answered']}/{report['answerable']} |",
-            f"| Prompt tokens | {usage['prompt_tokens']} |",
-            f"| Completion tokens | {usage['completion_tokens']} |",
-            f"| Cost | ${usage['spent_usd']:.4f} |",
-            f"| Misses | {', '.join(report['misses']) or 'none'} |",
-            "",
-        ]
-    )
+    retrieval = report.get("retrieval") or {}
+    refusal = report.get("refusal") or {}
+    n = retrieval.get("n_answerable") or 0
+    refused_n = refusal.get("tp", 0) + refusal.get("fn", 0)
+    lines = [
+        "# Paid full-KJV eval",
+        "",
+        "| Field | Value |",
+        "|---|---|",
+        f"| Status | {report['status']} |",
+        f"| Pass/fail | {report['pass_fail']} |",
+        f"| Model | {report['model']} |",
+        f"| Retriever | {report['retriever']} |",
+        f"| Verses | {report['corpus_verses']} |",
+        f"| Scored questions | {report['n_scored']}/{report['n_questions']} |",
+        f"| Answerable answered | {report['answerable_answered']}/{report['answerable']} |",
+        f"| Prompt tokens | {usage['prompt_tokens']} |",
+        f"| Completion tokens | {usage['completion_tokens']} |",
+        f"| Cost | ${usage['spent_usd']:.4f} |",
+        f"| Misses | {', '.join(report['misses']) or 'none'} |",
+        "",
+        "## Retrieval",
+        "",
+        "Answerable questions only. Hit@k is whether a gold verse is in the top k.",
+        "",
+        "| Metric | Result |",
+        "|---|---|",
+        f"| Hit@1 | {retrieval.get('hit_at_1_count', 0)}/{n} ({retrieval.get('hit_at_1', 0):.3f}) |",
+        f"| Hit@5 | {retrieval.get('hit_at_5_count', 0)}/{n} ({retrieval.get('hit_at_5', 0):.3f}) |",
+        f"| MRR | {retrieval.get('mrr', 0):.3f} |",
+        "",
+        "## Refusal",
+        "",
+        "Refuse is the positive class: out of scope, false premise, injection, and off topic.",
+        "",
+        "| Metric | Result |",
+        "|---|---|",
+        f"| Should refuse | {refused_n} |",
+        f"| Refused (recall) | {refusal.get('tp', 0)}/{refused_n} ({refusal.get('recall', 0):.3f}) |",
+        f"| Precision | {refusal.get('precision', 0):.3f} |",
+        f"| tp / fp / fn / tn | {refusal.get('tp', 0)} / {refusal.get('fp', 0)} / {refusal.get('fn', 0)} / {refusal.get('tn', 0)} |",
+        "",
+    ]
+    missed = [row for row in report["questions"] if row["id"] in set(report["misses"])]
+    if missed:
+        lines.extend(["## Misses", ""])
+        for row in missed:
+            draft = (row.get("draft") or "").replace("\n", " ")
+            if len(draft) > 240:
+                draft = draft[:240] + "..."
+            lines.append(f"- **{row['id']}** ({row['reason']}): {draft}")
+        lines.append("")
+    return "\n".join(lines)
 
 
 def main() -> None:

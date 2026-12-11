@@ -130,11 +130,21 @@ JUDGE_SYSTEM = (
 )
 
 
+_FORMAT = (
+    "Format the answer like this, and no other way: "
+    "The LORD is my shepherd [Psalm 23:1]. "
+    "Put the bracketed citation in the same sentence as the claim, before the period. "
+    "If one citation covers several sentences, put a range at the end of that quote, "
+    "for example [Matthew 5:14-16]. Do not put a citation on a line by itself. "
+    "Do not state anything the passages do not say."
+)
+
+
 def build_model_messages(question: str, passages: list[dict]) -> list[dict]:
-    """The prompt a paid model sees. Same citation rules as citerag's pipeline."""
+    """The prompt a paid model sees. Citation rules are citerag's, plus a fixed layout."""
     body = "\n".join(f"[{passage['label']}] {passage['text']}" for passage in passages)
     user = f"Passages:\n{body}\n\nQuestion: {question}"
-    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+    return [{"role": "system", "content": SYSTEM_PROMPT + "\n" + _FORMAT}, {"role": "user", "content": user}]
 
 
 def build_judge_messages(question: str, answer: str, verses: list[dict]) -> list[dict]:

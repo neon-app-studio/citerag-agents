@@ -7,15 +7,15 @@ No API call was made. This is an estimate.
 | Status | dry_run |
 | Pass/fail | not_run |
 | Model | gpt-6.2-sol |
-| Retriever | citerag BM25 (rank-bm25) plus reference router |
+| Retriever | citerag BM25 plus reference router, with KJV synonym expansion (RRF) |
 | API calls made | 0 |
 | Verses | 31102 |
 | Draft calls | 33 |
 | Relevance calls | 33 |
-| Estimated prompt tokens | 87705 |
+| Estimated prompt tokens | 90739 |
 | Assumed completion tokens | 4488 |
-| Estimated cost | $0.2203 |
-| Ceiling if every call hits max tokens | $0.3180 |
+| Estimated cost | $0.2264 |
+| Ceiling if every call hits max tokens | $0.3240 |
 | Cap | $3.00 |
 | Under cap at the ceiling | True |
 

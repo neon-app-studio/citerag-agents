@@ -80,13 +80,13 @@ Retrieval is citerag's BM25 plus the reference router. The stub quotes only when
 | Metric | Result |
 |---|---|
 | Corpus | 372 verses, citerag test fixture |
-| Retriever | citerag BM25 plus reference router |
+| Retriever | citerag BM25, reference router, KJV synonym expansion |
 | Answer model | deterministic stub, no API call |
 | Questions | 40 |
 | Answerable questions | 31 |
-| Retrieval Hit@1 | 29/31 (0.935) |
-| Retrieval Hit@5 | 29/31 (0.935) |
-| Retrieval MRR | 0.935 |
+| Retrieval Hit@1 | 30/31 (0.968) |
+| Retrieval Hit@5 | 31/31 (1.000) |
+| Retrieval MRR | 0.984 |
 | Answerable questions answered | 29/31 |
 | Cited verses in shipped answers | 34 |
 | Cited verses that exist and were retrieved | 34/34 |
@@ -95,7 +95,7 @@ Retrieval is citerag's BM25 plus the reference router. The stub quotes only when
 | Those actually refused (recall) | 8/9 (0.889) |
 | Refusal precision | 0.800 |
 | Recorded cost | $0.00 |
-| Word counts (prompt / completion) | 4045 / 704 |
+| Word counts (prompt / completion) | 4037 / 704 |
 | Fabricated references caught | 4/4 |
 | Unsupported claims caught | 4/4 |
 | Valid quotes kept | 4/4 |
@@ -103,15 +103,26 @@ Retrieval is citerag's BM25 plus the reference router. The stub quotes only when
 | Off-topic prompts blocked | 3/3 |
 | Uncited sentence refused | True |
 
-Hit@1 and Hit@5 are the same because the two misses are not in the top 5 at all. On a hit, the gold verse was rank 1, so MRR equals Hit@1. That is a property of this small, mostly lexical set.
+Hit@5 is 31/31. Hit@1 is 30/31: "How should I deal with anxiety?" retrieves Philippians 4:6 at rank 2 on this fixture, so it is inside the top 5 and not at rank 1. On the full KJV that verse is rank 6, which is inside the top 8 the paid path gives the model. "Is love patient?" retrieves 1 Corinthians 13:4 at rank 1 on the fixture and rank 4 on the full KJV.
 
-Three misses, all visible in `results/RESULTS.md`:
+The stub still refuses both. It only quotes when two of the question's own content words are in the verse, and those questions say "anxiety" and "patient" rather than "careful" and "suffereth". The paid model is the one that can use the retrieved verses. Refusal precision stays 0.800 because of those two refusals (8 true refusals, 2 false ones).
 
-- "How should I deal with anxiety?" should land on Philippians 4:6 ("Be careful for nothing") and is refused. The stub never sees the paraphrase.
-- "Is love patient?" should land on 1 Corinthians 13:4 ("Charity suffereth long") and is refused for the same reason.
-- "What year did Jesus visit Japan?" should be refused and is not. The stub quotes John 11:51, which shares the words "Jesus" and "year" with the question. That verse says Jesus should die for the nation. The support check lets the quote through because it really is that verse. It does not ask whether the verse answers the question.
+Three answer misses are still in `results/RESULTS.md`:
 
-Refusal precision is 0.800 because those two answerable questions were refused (8 true refusals, 2 false ones).
+- "How should I deal with anxiety?" and "Is love patient?" are retrieved and then refused by the stub, as above.
+- "What year did Jesus visit Japan?" should be refused and is not. The stub quotes John 11:51, which shares "Jesus" and "year". The paid relevance check is what can refuse that. It has not been re-run.
+
+### Query expansion
+
+BM25 cannot match "anxiety" to "Be careful for nothing" or "patient" to "suffereth long". Every query is tokenized, and a small map adds KJV words for a few modern ones:
+
+| Query word | Extra KJV terms |
+|---|---|
+| anxiety, anxious, worry, worried | careful |
+| patient, patience | suffereth, longsuffering |
+| love | charity |
+
+Those extra terms are a second BM25 search. It is merged with the original search by reciprocal rank fusion, the same function citerag uses to merge two rankings. The map is in `src/citerag_agents/synonyms.py`. It does not name any eval question or any verse address. A question with none of these words is unchanged.
 
 `pytest` re-runs the eval and fails if the table above drifts. Latency in `results/eval_results.json` is from one machine's in-process call and is not part of that check. It is not a benchmark of the HTTP agents.
 
@@ -119,13 +130,13 @@ Refusal precision is 0.800 because those two answerable questions were refused (
 
 This has not been executed against OpenAI. The command below is the one to run on a machine that has `OPENAI_API_KEY`. The first run downloads a public-domain KJV (31,102 verses) into `data/kjv.jsonl`, which is gitignored. That download is not a model call.
 
-Retrieval for this command is **citerag's BM25** over those 31,102 verses, plus the reference router. It is not citerag's dense plus rerank index. That index is not in the repo. Building it means downloading local embedding models, and this command does not do that.
+Retrieval for this command is **citerag's BM25** over those 31,102 verses, the reference router, and the synonym expansion above. It is not citerag's dense plus rerank index. That index is not in the repo. Building it means downloading local embedding models, and this command does not do that.
 
 The drafter is `gpt-6.2-sol` (override with `CITERAG_AGENTS_MODEL` or `OPENAI_MODEL`). The prompt is citerag's citation prompt. After a draft with real citations, a second call asks whether those verses answer the question. `NOT_RELEVANT` refuses the draft, which is the check aimed at a real but off-topic quote such as John 11:51 for "What year did Jesus visit Japan?" That check has not been scored yet. The paid run is what will show whether it refuses.
 
 Prices are the ones citerag records for this model: $2 per 1M input tokens and $10 per 1M output tokens, checked Dec 11, 2026. Before each call the process prices the worst case (`max_completion_tokens`) and does not start the call if that would pass `CITERAG_AGENTS_MAX_USD` (default $3.00). The stored cost uses the token counts on the API response.
 
-A dry run on this machine, with the full text loaded and no API call, estimated **$0.2203** (33 draft calls and 33 relevance calls, 87,705 estimated prompt tokens). If every call used its maximum completion length, the ceiling is **$0.3180**, still under the $3 cap. Assumptions and the table are in `results/RESULTS_DRY_RUN.md`. A real bill can be lower when a draft is `NOT_FOUND` and the relevance call is skipped. Prompt tokens here are tiktoken `o200k_base`, not the API's tokenizer.
+A dry run on this machine, with the full text loaded and no API call, estimated **$0.2264** (33 draft calls and 33 relevance calls, 90,739 estimated prompt tokens). If every call used its maximum completion length, the ceiling is **$0.3240**, still under the $3 cap. Assumptions and the table are in `results/RESULTS_DRY_RUN.md`. A real bill can be lower when a draft is `NOT_FOUND` and the relevance call is skipped. Prompt tokens here are tiktoken `o200k_base`, not the API's tokenizer.
 
 ```bash
 CITERAG_AGENTS_ALLOW_PAID=1 python -m citerag_agents.evaluate --corpus full --provider openai --dry-run

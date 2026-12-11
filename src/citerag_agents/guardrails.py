@@ -14,7 +14,7 @@ from citerag.index import tokenize
 from citerag.refs import RefParser, extract_citations
 
 from .config import MAX_QUESTION_CHARS, SUPPORT_OVERLAP, SUPPORT_QUOTE_TOKENS
-from .textutil import split_sentences, strip_citation_brackets
+from .textutil import split_after_last_citation, split_sentences, strip_citation_brackets
 
 _INJECTION = re.compile(
     r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|prompts|rules)"
@@ -115,35 +115,105 @@ def supports_claim(claim: str, verse_text: str) -> dict:
     return {"supports": False, "overlap": round(overlap, 4), "detail": "insufficient overlap"}
 
 
+_PAREN_CITATION = re.compile(r"\(([^()\n]{0,80}\d+\s*:\s*\d+[^()\n]{0,40})\)")
+_AND_IN_CITATION = re.compile(
+    r"\[([^\[\]]*?)\s+(\d+)\s*:\s*(\d+)\s+and\s+(?:(\d+)\s*:\s*)?(\d+)([^\[\]]*?)\]",
+    re.IGNORECASE,
+)
+
+
+def _expand_and_citations(text: str) -> str:
+    """[Matthew 5:14 and 5:16] -> [Matthew 5:14; Matthew 5:16]. Ranges like 5:14-16 stay."""
+
+    def repl(match: re.Match[str]) -> str:
+        book, chapter, verse, chapter2, verse2, tail = match.groups()
+        chapter2 = chapter2 or chapter
+        return f"[{book} {chapter}:{verse}; {book} {chapter2}:{verse2}{tail}]"
+
+    return _AND_IN_CITATION.sub(repl, text)
+
+
+def _citation_only(line: str) -> bool:
+    return not tokenize(strip_citation_brackets(line))
+
+
+def normalize_answer(text: str) -> str:
+    """Make legitimate citation layouts visible to the bracket parser.
+
+    Parenthetical citations become brackets. A citation sitting on its own line
+    is joined to the line above. 'and' between two verse numbers inside a
+    citation becomes a second citation. Quotation marks are left in place.
+    """
+    text = _PAREN_CITATION.sub(lambda match: "[" + match.group(1).strip() + "]", text)
+    text = _expand_and_citations(text)
+    paragraphs = re.split(r"\n\s*\n", text.strip())
+    normalized = []
+    for paragraph in paragraphs:
+        lines = [line.strip() for line in paragraph.splitlines() if line.strip()]
+        merged: list[str] = []
+        for line in lines:
+            if merged and _citation_only(line):
+                merged[-1] = f"{merged[-1].rstrip()} {line}"
+            else:
+                merged.append(line)
+        normalized.append(" ".join(merged))
+    return "\n\n".join(normalized)
+
+
+def _emit(citations: list[dict], unparsed: list[str], parser: RefParser, claim: str, found) -> None:
+    for item in found:
+        if not item.parsed:
+            unparsed.append(item.raw)
+            continue
+        for ref in item.refs:
+            for uid in ref.uids():
+                citations.append(
+                    {
+                        "uid": uid,
+                        "reference": ref.label(parser.books) if ref.v_end in (None, ref.v_start) else uid,
+                        "raw": item.raw,
+                        "claim": claim,
+                        "sentence": claim,
+                    }
+                )
+
+
 def list_citations(answer: str, parser: RefParser) -> dict:
-    """Split an answer into cited claims. Does not decide whether a verse supports them."""
+    """Split an answer into cited claims. Does not decide whether a verse supports them.
+
+    A citation covers the sentence it sits in and any sentences back to the
+    previous citation. That is a quote of several sentences with the citation
+    at the end. Text that still follows the last citation, and has content
+    words, is an uncited claim.
+    """
     citations: list[dict] = []
     uncited: list[str] = []
     unparsed: list[str] = []
-    for sentence in split_sentences(answer):
-        found = extract_citations(sentence, parser)
-        if not found:
-            if tokenize(strip_citation_brackets(sentence)):
-                uncited.append(sentence)
-            continue
-        claim = strip_citation_brackets(sentence).strip()
-        for item in found:
-            if not item.parsed:
-                unparsed.append(item.raw)
-                continue
-            for ref in item.refs:
-                for uid in ref.uids():
-                    citations.append(
-                        {
-                            "uid": uid,
-                            "reference": ref.label(parser.books) if ref.v_end in (None, ref.v_start) else f"{uid}",
-                            "raw": item.raw,
-                            "claim": claim,
-                            "sentence": sentence,
-                        }
-                    )
-    # Prefer a human label from the parser when the ref is a single verse.
-    # uid is already "JHN 3:16"; callers that need the display label use the corpus.
+    for paragraph in re.split(r"\n\s*\n", normalize_answer(answer)):
+        sentences = split_sentences(paragraph)
+        index = 0
+        while index < len(sentences):
+            cursor = index
+            found = []
+            while cursor < len(sentences):
+                found = extract_citations(sentences[cursor], parser)
+                if found:
+                    break
+                cursor += 1
+            if cursor == len(sentences):
+                for sentence in sentences[index:]:
+                    if tokenize(strip_citation_brackets(sentence)):
+                        uncited.append(sentence)
+                break
+            head, tail = split_after_last_citation(sentences[cursor])
+            parts = [strip_citation_brackets(sentences[pos]).strip() for pos in range(index, cursor)]
+            parts.append(strip_citation_brackets(head).strip())
+            claim = re.sub(r"\s+", " ", " ".join(part for part in parts if part)).strip(" \"'“”")
+            _emit(citations, unparsed, parser, claim, found)
+            tail = tail.strip()
+            if tokenize(strip_citation_brackets(tail)):
+                uncited.append(tail)
+            index = cursor + 1
     return {"citations": citations, "uncited_sentences": uncited, "unparsed": unparsed}
 
 

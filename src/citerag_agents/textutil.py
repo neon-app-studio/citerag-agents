@@ -25,6 +25,19 @@ def strip_citation_brackets(text: str) -> str:
     return _CITATION_BRACKETS.sub(repl, text)
 
 
+def split_after_last_citation(sentence: str) -> tuple[str, str]:
+    """Text after the last real citation in a sentence is not covered by it."""
+    matches = [
+        match
+        for match in _CITATION_BRACKETS.finditer(sentence)
+        if _LOOKS_LIKE_CITATION.search(match.group(1))
+    ]
+    if not matches:
+        return sentence, ""
+    cut = matches[-1].end()
+    return sentence[:cut], sentence[cut:]
+
+
 def split_sentences(text: str) -> list[str]:
     stripped = text.strip()
     if not stripped:

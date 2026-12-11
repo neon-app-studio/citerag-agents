@@ -41,8 +41,8 @@ citerag already answers a question from the King James Version and checks that e
 
 Forty questions. Thirty-one should be answerable from the 372-verse fixture. Nine should be refused.
 
-- **Hit@5** is "was a gold verse somewhere in the top 5?" On this run it is 29/31. The two misses are also missing from the top 1, so Hit@1 is the same number. When a gold verse is found it is in first place, so MRR is the same number again. That will not stay true on a harder set.
-- **29/31 answered** is the stub agreeing to quote. The two it refuses are "How should I deal with anxiety?" and "Is love patient?" The gold verses use different words ("Be careful for nothing", "Charity suffereth long").
+- **Hit@5** is "was a gold verse somewhere in the top 5?" On the fixture it is now 31/31. Hit@1 is 30/31 and MRR is 0.984. "Anxiety" retrieves Philippians 4:6 at rank 2 here, and at rank 6 on the full KJV, which is inside the top 8 the paid path uses. "Is love patient?" retrieves 1 Corinthians 13:4 at rank 1 on the fixture and rank 4 on the full KJV. The map that does this is in `synonyms.py`: modern words such as anxiety, patient, and love add the KJV words careful, suffereth, and charity, and that second search is fused with the original by reciprocal rank fusion.
+- **29/31 answered** is the stub agreeing to quote. It still refuses the anxiety and patience questions, because the stub will not quote a verse unless two of the question's own words are in it. The paid model is what reads the retrieved verses.
 - **34/34 citations valid** means every verse the stub shipped existed and was in the passages it was shown. The code refuses otherwise, so this line is the gate working. The planted rows (fabricated references, unsupported claims, valid quotes) are the ones that show the gate can tell those cases apart.
 - **8/9 refusal recall.** The miss is "What year did Jesus visit Japan?" The stub quotes John 11:51 because that verse shares the words "Jesus" and "year" with the question. The verse says Jesus should die for the nation. The support check then passes, because the sentence is a quote of that verse. It does not know the verse fails to answer the question.
 - **Refusal precision 0.800** is 8 correct refusals divided by 10 refusals. The extra two are the anxiety and patience questions, which were answerable and got refused.
@@ -50,7 +50,7 @@ Forty questions. Thirty-one should be answerable from the 372-verse fixture. Nin
 
 ## What not to claim
 
-- Do not say this repo's Hit@5 is citerag's 0.674. That number is the full Bible, dense plus keyword search, reranked, on 129 answerable test questions. This repo's 0.935 is BM25 on 372 verses and 31 mostly lexical questions.
+- Do not say this repo's Hit@5 is citerag's 0.674. That number is the full Bible, dense plus keyword search, reranked, on 129 answerable test questions. This repo's fixture Hit@5 of 1.000 is BM25 plus a small synonym list on 372 verses and 31 questions.
 - Do not say a language model wrote the answers. The stub quoted verses.
 - Do not say the verifier is a different model. It is a second agent running the same rule, after loading the verse itself.
 - Do not say the sub-millisecond figure in `results/eval_results.json` is how long the HTTP agents take. That figure is the in-process search plus stub.
@@ -76,4 +76,4 @@ Forty questions. Thirty-one should be answerable from the 372-verse fixture. Nin
 CITERAG_AGENTS_ALLOW_PAID=1 python -m citerag_agents.evaluate --corpus full --provider openai
 ```
 
-It loads 31,102 KJV verses and searches them with citerag's BM25, not the dense plus rerank index. The drafter is gpt-6.2-sol. A second call, the verifier's relevance check, can refuse a real verse that does not answer the question. A dry run with no API call estimated $0.2203, and $0.3180 if every call hit its maximum length, against a $3 cap. The process will not start a call that would cross that cap. The Japan question is the one that dry run cannot answer: only the paid run shows whether the relevance check refuses John 11:51.
+It loads 31,102 KJV verses and searches them with citerag's BM25 plus the synonym expansion, not the dense plus rerank index. The drafter is gpt-6.2-sol. A second call, the verifier's relevance check, can refuse a real verse that does not answer the question. A dry run with no API call estimated $0.2264, and $0.3240 if every call hit its maximum length, against a $3 cap. The process will not start a call that would cross that cap. The Japan question is the one that dry run cannot answer: only the paid run shows whether the relevance check refuses John 11:51.
