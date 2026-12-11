@@ -48,6 +48,10 @@ def build_server() -> MCPServer:
     def list_citations(answer: str) -> dict:
         return get_service().list_citations(answer)
 
+    @server.tool(description="Verifier check for a paid model: do the cited verses, as stored, answer the question? Skipped when the provider is the offline stub.")
+    def judge_relevance(question: str, answer: str) -> dict:
+        return get_service().judge_relevance(question, answer)
+
     return server
 
 

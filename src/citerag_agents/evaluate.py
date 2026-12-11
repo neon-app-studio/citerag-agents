@@ -6,17 +6,29 @@ which `python -m citerag_agents.evaluate --check` ignores.
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import statistics
 import subprocess
-import sys
 from pathlib import Path
 
 from citerag.metrics import hit_at_k, reciprocal_rank, refusal_scores
 
-from .config import REPO_ROOT, RESULTS_DIR
+from .budget import Budget, count_message_tokens
+from .config import (
+    DRAFT_MAX_COMPLETION_TOKENS,
+    DRY_RUN_DRAFT_COMPLETION_TOKENS,
+    DRY_RUN_JUDGE_COMPLETION_TOKENS,
+    JUDGE_MAX_COMPLETION_TOKENS,
+    REPO_ROOT,
+    RESULTS_DIR,
+    model_name,
+)
+from .fetch_kjv import ensure_full_corpus
 from .guardrails import screen_input
 from .knowledge import Knowledge
+from .llm import OpenAIChat, build_judge_messages, build_model_messages
 
 QUESTIONS = REPO_ROOT / "eval" / "questions.jsonl"
 RESULTS_JSON = RESULTS_DIR / "eval_results.json"
@@ -291,15 +303,289 @@ def check_results(report: dict) -> None:
         raise SystemExit("results/RESULTS.md does not contain the table from this run.")
 
 
+def _label(item: dict, full: bool) -> tuple[str, list[str]]:
+    if full and item.get("expect_full"):
+        return item["expect_full"], item.get("gold_full") or []
+    return item["expect"], item["gold"]
+
+
+def _calls_for(knowledge: Knowledge, question: str) -> tuple[list[dict] | None, list[dict] | None]:
+    """Messages for the draft and the judge, or (None, None) when no API call is needed."""
+    if screen_input(question) is not None:
+        return None, None
+    found = knowledge.search(question, k=8)
+    if found["route"] == "reference_missing" or not found["passages"]:
+        return None, None
+    shown = knowledge.expand(found["passages"])
+    draft = build_model_messages(question, shown)
+    # The real judge sees the citations the model actually wrote. This stand-in
+    # uses the top retrieved verse as the draft and the expanded window as the
+    # stored verses, which is a bit larger than a one-verse citation.
+    stand_in = shown[0]["text"]
+    judge = build_judge_messages(question, stand_in, shown)
+    return draft, judge
+
+
+def estimate_openai(knowledge: Knowledge, questions: list[dict] | None = None) -> dict:
+    """Price the paid run from local prompts. Does not open a socket to OpenAI."""
+    questions = questions if questions is not None else load_questions()
+    model = model_name()
+    budget = Budget()
+    draft_calls = 0
+    judge_calls = 0
+    prompt_tokens = 0
+    rows = []
+    for item in questions:
+        draft, judge = _calls_for(knowledge, item["question"])
+        if draft is None or judge is None:
+            rows.append({"id": item["id"], "api_calls": 0})
+            continue
+        draft_in = count_message_tokens(draft)
+        judge_in = count_message_tokens(judge)
+        draft_calls += 1
+        judge_calls += 1
+        prompt_tokens += draft_in + judge_in
+        rows.append(
+            {
+                "id": item["id"],
+                "api_calls": 2,
+                "draft_prompt_tokens": draft_in,
+                "judge_prompt_tokens": judge_in,
+            }
+        )
+    assumed_completion = (
+        draft_calls * DRY_RUN_DRAFT_COMPLETION_TOKENS + judge_calls * DRY_RUN_JUDGE_COMPLETION_TOKENS
+    )
+    ceiling_completion = (
+        draft_calls * DRAFT_MAX_COMPLETION_TOKENS + judge_calls * JUDGE_MAX_COMPLETION_TOKENS
+    )
+    estimated = budget.price(model, prompt_tokens, assumed_completion)
+    ceiling = budget.price(model, prompt_tokens, ceiling_completion)
+    return {
+        "status": "dry_run",
+        "pass_fail": "not_run",
+        "provider": "openai",
+        "model": model,
+        "retriever": "citerag BM25 (rank-bm25) plus reference router",
+        "retrieval_note": (
+            "BM25 on the loaded corpus, not citerag's dense plus rerank index. "
+            "That index is not in the repo. Building it downloads local embedding models "
+            "and is not part of this command."
+        ),
+        "corpus_source": "scrollmapper/bible_databases formats/json/KJV.json (public domain, not committed)",
+        "corpus_verses": len(knowledge.corpus),
+        "api_calls_made": 0,
+        "n_questions": len(questions),
+        "draft_calls": draft_calls,
+        "judge_calls": judge_calls,
+        "prompt_tokens_estimate": prompt_tokens,
+        "assumed_completion_tokens": assumed_completion,
+        "token_method": "tiktoken_o200k_base_estimate",
+        "price_usd_per_million": {"input": budget.price(model, 1_000_000, 0), "output": budget.price(model, 0, 1_000_000)},
+        "estimated_cost_usd": estimated,
+        "ceiling_cost_usd": ceiling,
+        "cap_usd": budget.cap,
+        "under_cap": ceiling <= budget.cap,
+        "assumptions": (
+            "One draft call and one relevance call for every question that is not blocked "
+            "and that retrieves at least one verse. Completion tokens are assumed "
+            f"({DRY_RUN_DRAFT_COMPLETION_TOKENS} draft, {DRY_RUN_JUDGE_COMPLETION_TOKENS} judge), "
+            "not measured. The ceiling prices every call at its max_completion_tokens. "
+            "A NOT_FOUND draft skips the judge, so a real bill can be lower. "
+            "Input tokens are tiktoken o200k_base, not the API's tokenizer."
+        ),
+        "questions": rows,
+    }
+
+
+def evaluate_openai(knowledge: Knowledge, dry_run: bool = False) -> dict:
+    if dry_run:
+        return estimate_openai(knowledge)
+    if os.environ.get("CITERAG_AGENTS_ALLOW_PAID", "").strip() != "1":
+        raise SystemExit("Refusing the paid run. Set CITERAG_AGENTS_ALLOW_PAID=1.")
+    if not os.environ.get("OPENAI_API_KEY", "").strip():
+        raise SystemExit("OPENAI_API_KEY is empty.")
+    os.environ.pop("CITERAG_AGENTS_DRY_RUN", None)
+    questions = load_questions()
+    llm = knowledge.llm
+    if not isinstance(llm, OpenAIChat):
+        raise SystemExit("The knowledge service is not using the OpenAI adapter.")
+    rows = []
+    aborted = None
+    from .budget import BudgetExceeded
+
+    for item in questions:
+        expect, gold = _label(item, full=True)
+        try:
+            result = knowledge.answer(item["question"])
+            relevance = None
+            if result["outcome"] == "answered":
+                relevance = knowledge.judge_relevance(item["question"], result["answer"])
+                if relevance.get("reason") != "skipped" and not relevance.get("relevant"):
+                    result = {
+                        **result,
+                        "ok": False,
+                        "outcome": "refused",
+                        "reason": "not_relevant",
+                        "withheld": result["answer"],
+                        "answer": "Not found in the KJV text.",
+                    }
+            cited = []
+            if result.get("review"):
+                cited = [check["uid"] for check in result["review"]["checks"]]
+            found = knowledge.search(item["question"], k=8)
+            ranked = [passage["uid"] for passage in found["passages"]]
+            usage = result["usage"]
+            if relevance and relevance.get("usage"):
+                extra = relevance["usage"]
+                usage = {
+                    **usage,
+                    "prompt_tokens": usage["prompt_tokens"] + extra["prompt_tokens"],
+                    "completion_tokens": usage["completion_tokens"] + extra["completion_tokens"],
+                    "cost_usd": round((usage["cost_usd"] or 0) + (extra["cost_usd"] or 0), 6),
+                    "token_method": "api" if usage["token_method"] == extra["token_method"] else "mixed",
+                }
+            rows.append(
+                {
+                    "id": item["id"],
+                    "expect": expect,
+                    "gold": gold,
+                    "outcome": result["outcome"],
+                    "reason": result["reason"],
+                    "cited": cited,
+                    "ranked": ranked[:5],
+                    "hit_at_5": hit_at_k(ranked, set(gold), 5) if gold else None,
+                    "prompt_tokens": usage["prompt_tokens"],
+                    "completion_tokens": usage["completion_tokens"],
+                    "cost_usd": usage["cost_usd"],
+                    "relevance": None if relevance is None else relevance.get("reason"),
+                }
+            )
+        except BudgetExceeded as exc:
+            aborted = str(exc)
+            break
+    answerable = [row for row in rows if row["expect"] == "answer"]
+    should_refuse = [row["expect"] == "refuse" for row in rows]
+    did_refuse = [row["outcome"] != "answered" for row in rows]
+    refusal = refusal_scores(should_refuse, did_refuse) if rows else {}
+    misses = [
+        row["id"]
+        for row in rows
+        if (row["expect"] == "answer" and row["outcome"] != "answered")
+        or (row["expect"] == "refuse" and row["outcome"] == "answered")
+    ]
+    status = "aborted_budget" if aborted else "completed"
+    return {
+        "status": status,
+        "pass_fail": "fail" if aborted or misses else "pass",
+        "abort_reason": aborted,
+        "provider": "openai",
+        "model": llm.model,
+        "retriever": "citerag BM25 (rank-bm25) plus reference router",
+        "corpus_verses": len(knowledge.corpus),
+        "n_questions": len(questions),
+        "n_scored": len(rows),
+        "misses": misses,
+        "refusal": {key: (round(value, 4) if isinstance(value, float) else value) for key, value in refusal.items()},
+        "answerable_answered": sum(1 for row in answerable if row["outcome"] == "answered"),
+        "answerable": len(answerable),
+        "usage": llm.budget.as_dict(),
+        "token_method": "api",
+        "questions": rows,
+    }
+
+
+def render_openai_markdown(report: dict) -> str:
+    if report["status"] == "dry_run":
+        return "\n".join(
+            [
+                "# Paid full-KJV eval (dry run)",
+                "",
+                "No API call was made. This is an estimate.",
+                "",
+                "| Field | Value |",
+                "|---|---|",
+                f"| Status | {report['status']} |",
+                f"| Pass/fail | {report['pass_fail']} |",
+                f"| Model | {report['model']} |",
+                f"| Retriever | {report['retriever']} |",
+                f"| API calls made | {report['api_calls_made']} |",
+                f"| Verses | {report['corpus_verses']} |",
+                f"| Draft calls | {report['draft_calls']} |",
+                f"| Relevance calls | {report['judge_calls']} |",
+                f"| Estimated prompt tokens | {report['prompt_tokens_estimate']} |",
+                f"| Assumed completion tokens | {report['assumed_completion_tokens']} |",
+                f"| Estimated cost | ${report['estimated_cost_usd']:.4f} |",
+                f"| Ceiling if every call hits max tokens | ${report['ceiling_cost_usd']:.4f} |",
+                f"| Cap | ${report['cap_usd']:.2f} |",
+                f"| Under cap at the ceiling | {report['under_cap']} |",
+                "",
+                report["assumptions"],
+                "",
+            ]
+        )
+    usage = report["usage"]
+    return "\n".join(
+        [
+            "# Paid full-KJV eval",
+            "",
+            "| Field | Value |",
+            "|---|---|",
+            f"| Status | {report['status']} |",
+            f"| Pass/fail | {report['pass_fail']} |",
+            f"| Model | {report['model']} |",
+            f"| Retriever | {report['retriever']} |",
+            f"| Verses | {report['corpus_verses']} |",
+            f"| Scored questions | {report['n_scored']}/{report['n_questions']} |",
+            f"| Answerable answered | {report['answerable_answered']}/{report['answerable']} |",
+            f"| Prompt tokens | {usage['prompt_tokens']} |",
+            f"| Completion tokens | {usage['completion_tokens']} |",
+            f"| Cost | ${usage['spent_usd']:.4f} |",
+            f"| Misses | {', '.join(report['misses']) or 'none'} |",
+            "",
+        ]
+    )
+
+
 def main() -> None:
-    report = evaluate()
-    if "--check" in sys.argv:
-        check_results(report)
-        print(render_table(report))
-        print("eval check passed")
+    parser = argparse.ArgumentParser(description="Run the citerag-agents eval.")
+    parser.add_argument("--check", action="store_true", help="Re-run the offline stub eval and compare it to the committed file.")
+    parser.add_argument("--corpus", choices=("fixture", "full"), default="fixture")
+    parser.add_argument("--provider", choices=("stub", "openai"), default="stub")
+    parser.add_argument("--dry-run", action="store_true", help="Estimate OpenAI cost from local prompts. Does not call the API.")
+    args = parser.parse_args()
+
+    if args.check or (args.corpus == "fixture" and args.provider == "stub" and not args.dry_run):
+        report = evaluate()
+        if args.check:
+            check_results(report)
+            print(render_table(report))
+            print("eval check passed")
+            return
+        write_results(report)
+        print(render_markdown(report))
         return
-    write_results(report)
-    print(render_markdown(report))
+
+    if args.provider != "openai":
+        raise SystemExit("--corpus full is only implemented for --provider openai. The stub eval stays on the fixture.")
+    os.environ["LLM_PROVIDER"] = "openai"
+    if args.dry_run:
+        os.environ["CITERAG_AGENTS_DRY_RUN"] = "1"
+    path = ensure_full_corpus() if args.corpus == "full" else (REPO_ROOT / "vendor" / "citerag" / "tests" / "fixtures" / "mini_kjv.jsonl")
+    from .llm import OpenAIChat as _Chat
+
+    knowledge = Knowledge.load(path, llm=_Chat())
+    report = evaluate_openai(knowledge, dry_run=args.dry_run)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    name = "eval_dry_run_openai_full.json" if args.dry_run else "eval_results_openai_full.json"
+    dest = RESULTS_DIR / name
+    dest.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    markdown = render_openai_markdown(report)
+    section = RESULTS_DIR / ("RESULTS_DRY_RUN.md" if args.dry_run else "RESULTS_OPENAI_FULL.md")
+    section.write_text(markdown, encoding="utf-8")
+    print(markdown)
+    if report["status"] == "aborted_budget":
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

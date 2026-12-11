@@ -70,5 +70,36 @@ def paid_calls_allowed() -> bool:
     return os.environ.get("CITERAG_AGENTS_ALLOW_PAID", "").strip() == "1"
 
 
+def max_usd() -> float:
+    """Hard stop for paid calls. The default is the cap Neon approved."""
+    return float(os.environ.get("CITERAG_AGENTS_MAX_USD", "3.00"))
+
+
+def model_name() -> str:
+    """Paid model. CITERAG_AGENTS_MODEL wins, then OPENAI_MODEL, then citerag's model."""
+    return (
+        os.environ.get("CITERAG_AGENTS_MODEL", "").strip()
+        or os.environ.get("OPENAI_MODEL", "").strip()
+        or "gpt-6.2-sol"
+    )
+
+
+# USD per 1M tokens (input, output). gpt-6.2-sol is the pair citerag records
+# in its config as the standard-tier price checked on Dec 11, 2026.
+# Other models are not priced here. Set CITERAG_AGENTS_PRICE_IN and
+# CITERAG_AGENTS_PRICE_OUT to override, or to price a different model.
+MODEL_PRICES: dict[str, tuple[float, float]] = {
+    "gpt-6.2-sol": (2.00, 10.00),
+}
+
+FULL_CORPUS = REPO_ROOT / "data" / "kjv.jsonl"
+# Assumed completion sizes for a dry run. The paid run bills the API's own counts.
+# The ceiling instead uses the max_completion_tokens sent on the request.
+DRY_RUN_DRAFT_COMPLETION_TOKENS = 120
+DRY_RUN_JUDGE_COMPLETION_TOKENS = 16
+DRAFT_MAX_COMPLETION_TOKENS = 400
+JUDGE_MAX_COMPLETION_TOKENS = 32
+
+
 _load_dotenv(REPO_ROOT / ".env")
 ensure_citerag_on_path()

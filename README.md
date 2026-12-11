@@ -115,6 +115,25 @@ Refusal precision is 0.800 because those two answerable questions were refused (
 
 `pytest` re-runs the eval and fails if the table above drifts. Latency in `results/eval_results.json` is from one machine's in-process call and is not part of that check. It is not a benchmark of the HTTP agents.
 
+## Paid full-KJV run
+
+This has not been executed against OpenAI. The command below is the one to run on a machine that has `OPENAI_API_KEY`. The first run downloads a public-domain KJV (31,102 verses) into `data/kjv.jsonl`, which is gitignored. That download is not a model call.
+
+Retrieval for this command is **citerag's BM25** over those 31,102 verses, plus the reference router. It is not citerag's dense plus rerank index. That index is not in the repo. Building it means downloading local embedding models, and this command does not do that.
+
+The drafter is `gpt-6.2-sol` (override with `CITERAG_AGENTS_MODEL` or `OPENAI_MODEL`). The prompt is citerag's citation prompt. After a draft with real citations, a second call asks whether those verses answer the question. `NOT_RELEVANT` refuses the draft, which is the check aimed at a real but off-topic quote such as John 11:51 for "What year did Jesus visit Japan?" That check has not been scored yet. The paid run is what will show whether it refuses.
+
+Prices are the ones citerag records for this model: $2 per 1M input tokens and $10 per 1M output tokens, checked Dec 11, 2026. Before each call the process prices the worst case (`max_completion_tokens`) and does not start the call if that would pass `CITERAG_AGENTS_MAX_USD` (default $3.00). The stored cost uses the token counts on the API response.
+
+A dry run on this machine, with the full text loaded and no API call, estimated **$0.2203** (33 draft calls and 33 relevance calls, 87,705 estimated prompt tokens). If every call used its maximum completion length, the ceiling is **$0.3180**, still under the $3 cap. Assumptions and the table are in `results/RESULTS_DRY_RUN.md`. A real bill can be lower when a draft is `NOT_FOUND` and the relevance call is skipped. Prompt tokens here are tiktoken `o200k_base`, not the API's tokenizer.
+
+```bash
+CITERAG_AGENTS_ALLOW_PAID=1 python -m citerag_agents.evaluate --corpus full --provider openai --dry-run
+CITERAG_AGENTS_ALLOW_PAID=1 python -m citerag_agents.evaluate --corpus full --provider openai
+```
+
+The paid command writes `results/eval_results_openai_full.json` and `results/RESULTS_OPENAI_FULL.md` (model, verse count, API token counts, cost, pass/fail). It does not overwrite the stub results CI checks. "In the beginning was the Word" is out of the 372-verse fixture and in the full KJV (John 1:1); the paid score uses that label. The other expectations are unchanged.
+
 ## Guardrails
 
 Input, before retrieval:

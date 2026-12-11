@@ -6,4 +6,5 @@ __pycache__/
 *.egg-info/
 .env
 .cache/
+data/
 results/usage.jsonl

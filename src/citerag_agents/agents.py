@@ -169,7 +169,19 @@ class VerifierExecutor(AgentExecutor):
                 problems.append("unsupported")
             if not checks:
                 problems.append("no_citation")
-            ok = not problems
+            structural = [problem for problem in problems if problem != "unsupported"]
+            judged = await self.mcp.call(
+                "judge_relevance",
+                {"question": incoming.get("question") or "", "answer": answer},
+            )
+            # The stub skips this and the lexical check stands. A paid judge can
+            # reject a real verse that does not answer the question.
+            if judged.get("reason") == "skipped":
+                ok = not problems
+            else:
+                ok = not structural and judged.get("relevant") is True
+                if not judged.get("relevant"):
+                    problems.append("not_relevant")
             body = {
                 "ok": ok,
                 "outcome": "verified" if ok else "rejected",

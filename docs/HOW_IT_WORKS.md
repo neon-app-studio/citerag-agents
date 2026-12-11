@@ -70,4 +70,10 @@ Forty questions. Thirty-one should be answerable from the 372-verse fixture. Nin
 
 **Can this call OpenAI?** Only if `LLM_PROVIDER=openai` and `CITERAG_AGENTS_ALLOW_PAID=1`. The default is the stub. A test fails if the adapter opens a socket without that flag.
 
-**What would you change next?** Point the same MCP tools at a built citerag hybrid index, and replace the stub with a model call that still has to pass the same citation gate. The Japan miss is the reason the gate cannot be the only check: something still has to ask whether the verse answers the question, which the stub does not do.
+**What would you change next?** The paid path is already wired and has not been run. On a machine with an API key:
+
+```bash
+CITERAG_AGENTS_ALLOW_PAID=1 python -m citerag_agents.evaluate --corpus full --provider openai
+```
+
+It loads 31,102 KJV verses and searches them with citerag's BM25, not the dense plus rerank index. The drafter is gpt-6.2-sol. A second call, the verifier's relevance check, can refuse a real verse that does not answer the question. A dry run with no API call estimated $0.2203, and $0.3180 if every call hit its maximum length, against a $3 cap. The process will not start a call that would cross that cap. The Japan question is the one that dry run cannot answer: only the paid run shows whether the relevance check refuses John 11:51.

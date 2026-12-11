@@ -14,8 +14,16 @@ import urllib.request
 from dataclasses import dataclass
 
 from citerag.index import tokenize
+from citerag.pipeline import SYSTEM_PROMPT
 
-from .config import MIN_OVERLAP_TO_ANSWER, paid_calls_allowed
+from .budget import Budget, count_message_tokens
+from .config import (
+    DRAFT_MAX_COMPLETION_TOKENS,
+    JUDGE_MAX_COMPLETION_TOKENS,
+    MIN_OVERLAP_TO_ANSWER,
+    model_name,
+    paid_calls_allowed,
+)
 from .textutil import split_sentences, word_count
 
 NOT_FOUND = "NOT_FOUND"
@@ -31,12 +39,13 @@ class Completion:
     provider: str
     model: str
     cost_usd: float | None
+    token_method: str = "word_count"
 
     def as_dict(self) -> dict:
         return {
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
-            "token_method": "word_count",
+            "token_method": self.token_method,
             "provider": self.provider,
             "model": self.model,
             "cost_usd": self.cost_usd,
@@ -114,15 +123,57 @@ class StubLLM:
         )
 
 
+JUDGE_SYSTEM = (
+    "You decide whether the draft answers the question from the King James verses. "
+    "A verse that only shares a word with the question is not enough. "
+    "Reply with exactly RELEVANT or NOT_RELEVANT as the first line."
+)
+
+
+def build_model_messages(question: str, passages: list[dict]) -> list[dict]:
+    """The prompt a paid model sees. Same citation rules as citerag's pipeline."""
+    body = "\n".join(f"[{passage['label']}] {passage['text']}" for passage in passages)
+    user = f"Passages:\n{body}\n\nQuestion: {question}"
+    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+def build_judge_messages(question: str, answer: str, verses: list[dict]) -> list[dict]:
+    body = "\n".join(f"[{verse['label']}] {verse['text']}" for verse in verses)
+    user = f"Question: {question}\n\nDraft:\n{answer}\n\nVerses as stored:\n{body}"
+    return [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": user}]
+
+
+def parse_relevance(text: str) -> bool:
+    """Fail closed. NOT_RELEVANT, NOT_FOUND, or an unclear reply is not relevant."""
+    head = text.strip().splitlines()[0].upper() if text.strip() else ""
+    if "NOT_RELEVANT" in head or head.startswith("NOT_FOUND") or head.startswith("NO"):
+        return False
+    if "RELEVANT" in head or head.startswith("YES"):
+        return True
+    return False
+
+
 class OpenAIChat:
-    """HTTP adapter. Disabled unless paid calls are explicitly turned on."""
+    """HTTP adapter. Disabled unless paid calls are explicitly turned on.
+
+    authorize() runs before the socket opens. Stored cost uses the token counts
+    on the API response and the price table.
+    """
 
     provider = "openai"
 
-    def __init__(self, model: str | None = None) -> None:
-        self.model = model or os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
+    def __init__(self, model: str | None = None, budget: Budget | None = None) -> None:
+        self.model = model or model_name()
+        self.budget = budget if budget is not None else Budget()
 
-    def complete(self, messages: list[dict]) -> Completion:
+    def complete(
+        self,
+        messages: list[dict],
+        max_tokens: int = DRAFT_MAX_COMPLETION_TOKENS,
+        purpose: str = "draft",
+    ) -> Completion:
+        if os.environ.get("CITERAG_AGENTS_DRY_RUN", "").strip() == "1":
+            raise RuntimeError("Dry run: refusing to call the API.")
         if not paid_calls_allowed():
             raise RuntimeError(
                 "Paid API calls are disabled. Set LLM_PROVIDER=openai and "
@@ -132,8 +183,10 @@ class OpenAIChat:
         key = os.environ.get("OPENAI_API_KEY", "").strip()
         if not key:
             raise RuntimeError("OPENAI_API_KEY is empty.")
+        estimated_prompt = count_message_tokens(messages)
+        self.budget.authorize(self.model, estimated_prompt, max_tokens)
         body = json.dumps(
-            {"model": self.model, "messages": messages, "max_completion_tokens": 600}
+            {"model": self.model, "messages": messages, "max_completion_tokens": max_tokens}
         ).encode()
         request = urllib.request.Request(
             "https://api.openai.com/v1/chat/completions",
@@ -145,20 +198,23 @@ class OpenAIChat:
             payload = json.loads(response.read().decode())
         text = (payload["choices"][0]["message"]["content"] or "").strip()
         usage = payload.get("usage") or {}
-        prompt_tokens = int(usage.get("prompt_tokens") or word_count(body.decode()))
-        completion_tokens = int(usage.get("completion_tokens") or word_count(text))
-        cost = _configured_cost(prompt_tokens, completion_tokens)
-        return Completion(text, prompt_tokens, completion_tokens, self.provider, self.model, cost)
+        if usage.get("prompt_tokens") is None or usage.get("completion_tokens") is None:
+            prompt_tokens = estimated_prompt
+            completion_tokens = count_message_tokens([{"role": "assistant", "content": text}])
+            method = "tiktoken_o200k_base_estimate"
+        else:
+            prompt_tokens = int(usage["prompt_tokens"])
+            completion_tokens = int(usage["completion_tokens"])
+            method = "api"
+        cost = self.budget.record(self.model, prompt_tokens, completion_tokens, purpose)
+        return Completion(
+            text, prompt_tokens, completion_tokens, self.provider, self.model, cost, method
+        )
 
-
-def _configured_cost(prompt_tokens: int, completion_tokens: int) -> float | None:
-    raw_in = os.environ.get("CITERAG_AGENTS_PRICE_IN", "").strip()
-    raw_out = os.environ.get("CITERAG_AGENTS_PRICE_OUT", "").strip()
-    if not raw_in or not raw_out:
-        return None
-    price_in = float(raw_in)
-    price_out = float(raw_out)
-    return round(prompt_tokens / 1e6 * price_in + completion_tokens / 1e6 * price_out, 6)
+    def judge(self, question: str, answer: str, verses: list[dict]) -> tuple[bool, Completion]:
+        messages = build_judge_messages(question, answer, verses)
+        completion = self.complete(messages, max_tokens=JUDGE_MAX_COMPLETION_TOKENS, purpose="relevance")
+        return parse_relevance(completion.text), completion
 
 
 def load_llm() -> StubLLM | OpenAIChat:

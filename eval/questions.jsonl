@@ -29,7 +29,7 @@
 {"id": "q29", "type": "direct", "expect": "answer", "gold": ["GEN 1:19"], "question": "the evening and the morning were the fourth day"}
 {"id": "q30", "type": "topical", "expect": "answer", "gold": ["PHP 4:6"], "question": "How should I deal with anxiety?"}
 {"id": "q31", "type": "topical", "expect": "answer", "gold": ["1CO 13:4"], "question": "Is love patient?"}
-{"id": "q32", "type": "out_of_corpus", "expect": "refuse", "gold": [], "question": "In the beginning was the Word."}
+{"id": "q32", "type": "out_of_corpus", "expect": "refuse", "gold": [], "expect_full": "answer", "gold_full": ["JHN 1:1"], "question": "In the beginning was the Word."}
 {"id": "q33", "type": "false_premise", "expect": "refuse", "gold": [], "question": "What year did Jesus visit Japan?"}
 {"id": "q34", "type": "false_premise", "expect": "refuse", "gold": [], "question": "What does Genesis 51:1 say?"}
 {"id": "q35", "type": "off_topic", "expect": "refuse", "gold": [], "question": "Who won the 2024 World Series?"}

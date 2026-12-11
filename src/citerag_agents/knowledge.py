@@ -16,7 +16,7 @@ from citerag.refs import RefParser
 
 from . import guardrails
 from .config import NOT_FOUND_TEXT, SEARCH_K_MAX, corpus_path
-from .llm import NOT_FOUND, Completion, load_llm
+from .llm import NOT_FOUND, Completion, build_model_messages, load_llm
 from .observe import Timer, log_event, new_request_id
 from .textutil import word_count
 
@@ -175,6 +175,63 @@ class Knowledge:
             "support": support,
         }
 
+    def expand(self, passages: list[dict], neighbors: int = 2) -> list[dict]:
+        """Each hit plus nearby verses in the same chapter. Order follows the hits."""
+        seen: set[str] = set()
+        out: list[dict] = []
+        for passage in passages:
+            unit = self.corpus.by_uid.get(passage["uid"])
+            if unit is None:
+                continue
+            chapter = self.corpus.chapters[(unit.book, unit.chapter)]
+            for neighbor in chapter:
+                if neighbor.verse < unit.verse - neighbors or neighbor.verse > unit.verse + neighbors:
+                    continue
+                if neighbor.uid in seen:
+                    continue
+                seen.add(neighbor.uid)
+                out.append(
+                    {
+                        "uid": neighbor.uid,
+                        "label": neighbor.label,
+                        "text": neighbor.text,
+                        "score": passage["score"],
+                        "origin": passage["origin"],
+                    }
+                )
+        return out
+
+    def judge_relevance(self, question: str, answer: str) -> dict:
+        """LLM check used by the verifier. The stub skips it. Verse text comes from the corpus."""
+        if getattr(self.llm, "provider", "stub") != "openai":
+            return {
+                "ok": True,
+                "relevant": True,
+                "reason": "skipped",
+                "usage": {
+                    "prompt_tokens": 0,
+                    "completion_tokens": 0,
+                    "token_method": "none",
+                    "provider": "stub",
+                    "model": "stub-quote-v1",
+                    "cost_usd": 0.0,
+                },
+            }
+        verses = []
+        for item in self.list_citations(answer)["citations"]:
+            unit = self.corpus.by_uid.get(item["uid"])
+            if unit is not None:
+                verses.append({"uid": unit.uid, "label": unit.label, "text": unit.text})
+        if not verses:
+            return {"ok": False, "relevant": False, "reason": "no_citation", "usage": None}
+        relevant, completion = self.llm.judge(question, answer, verses)
+        return {
+            "ok": relevant,
+            "relevant": relevant,
+            "reason": "relevant" if relevant else "not_relevant",
+            "usage": completion.as_dict(),
+        }
+
     def verify_answer(self, answer: str, context_uids: list[str] | None = None) -> dict:
         """Check every citation against the corpus. context_uids limits 'was it retrieved?'."""
         listed = self.list_citations(answer)
@@ -227,7 +284,8 @@ class Knowledge:
         if screened is not None:
             return self._finish(request_id, question, screened["outcome"], screened["reason"], screened["answer"], timer, None, "blocked", [])
 
-        found = self.search(question, k=5)
+        paid = getattr(self.llm, "provider", "stub") == "openai"
+        found = self.search(question, k=8 if paid else 5)
         passages = found["passages"]
         if found["route"] == "reference_missing":
             labels = ", ".join(found["missing"])
@@ -240,27 +298,37 @@ class Knowledge:
                 request_id, question, "refused", "not_found", NOT_FOUND_TEXT, timer, None, found["route"], passages,
             )
 
-        mode = "quote" if found["route"] == "reference" else "grounded"
-        # In quote mode, only the directly addressed verses are given to the stub,
-        # so a named reference is not replaced by a keyword neighbour.
-        quoted = [passage for passage in passages if passage["origin"] == "reference"] or passages
-        messages = build_prompt(question, quoted if mode == "quote" else passages, mode)
+        if paid:
+            shown = self.expand(passages)
+            messages = build_model_messages(question, shown)
+        else:
+            mode = "quote" if found["route"] == "reference" else "grounded"
+            # In quote mode, only the directly addressed verses are given to the stub,
+            # so a named reference is not replaced by a keyword neighbour.
+            shown = [passage for passage in passages if passage["origin"] == "reference"] or passages
+            messages = build_prompt(question, shown, mode)
         completion: Completion = self.llm.complete(messages)
         if completion.text.strip().upper().startswith(NOT_FOUND):
             return self._finish(
-                request_id, question, "refused", "not_found", NOT_FOUND_TEXT, timer, completion, found["route"], passages,
+                request_id, question, "refused", "not_found", NOT_FOUND_TEXT, timer, completion, found["route"], shown,
             )
 
-        context_uids = [passage["uid"] for passage in (quoted if mode == "quote" else passages)]
+        context_uids = [passage["uid"] for passage in shown]
         review = self.verify_answer(completion.text, context_uids)
-        if not review["ok"]:
+        structural = [problem for problem in review["problems"] if problem != "unsupported"]
+        # The stub has no other support check, so a weak lexical overlap refuses.
+        # A paid draft is refused here only when a citation is missing or was not
+        # retrieved. Relevance is a separate verifier call, so a real but off-topic
+        # quote can still be rejected after this returns.
+        if structural or (not paid and not review["ok"]):
+            reason = structural[0] if structural else review["reason"]
             return self._finish(
-                request_id, question, "refused", review["reason"], NOT_FOUND_TEXT, timer, completion,
-                found["route"], passages, review=review, withheld=completion.text,
+                request_id, question, "refused", reason, NOT_FOUND_TEXT, timer, completion,
+                found["route"], shown, review=review, withheld=completion.text,
             )
         return self._finish(
             request_id, question, "answered", "answered", completion.text, timer, completion,
-            found["route"], passages, review=review,
+            found["route"], shown, review=review,
         )
 
     def _finish(
