@@ -537,6 +537,10 @@ def render_openai_markdown(report: dict) -> str:
                 "",
                 report["assumptions"],
                 "",
+                "The paid run was made after this estimate. Its results are in "
+                "`RESULTS_OPENAI_FULL.md`: the second run cost $0.11751 and scored 40/40. "
+                "The \"not_run\" status above describes this dry run only.",
+                "",
             ]
         )
     usage = report["usage"]

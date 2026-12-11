@@ -1,6 +1,6 @@
 """Pluggable completion. The default is a deterministic quoter, not a language model.
 
-An OpenAI adapter exists for a later run. It refuses to send anything unless
+An OpenAI adapter exists for the paid full-KJV eval. It refuses to send anything unless
 LLM_PROVIDER=openai and CITERAG_AGENTS_ALLOW_PAID=1. This repository's tests
 never set that flag, and they fail if a socket is opened without it.
 """
