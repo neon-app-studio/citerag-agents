@@ -1,0 +1,1200 @@
+{
+  "status": "completed",
+  "pass_fail": "pass",
+  "abort_reason": null,
+  "provider": "openai",
+  "model": "gpt-6.2-sol",
+  "retriever": "citerag BM25 plus reference router, with KJV synonym expansion (RRF)",
+  "corpus_verses": 31102,
+  "n_questions": 40,
+  "n_scored": 40,
+  "misses": [],
+  "retrieval": {
+    "n_answerable": 32,
+    "hit_at_1_count": 23,
+    "hit_at_5_count": 30,
+    "hit_at_1": 0.7188,
+    "hit_at_5": 0.9375,
+    "mrr": 0.8255
+  },
+  "refusal": {
+    "tp": 8,
+    "fp": 0,
+    "fn": 0,
+    "tn": 32,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "balanced_accuracy": 1.0
+  },
+  "answerable_answered": 32,
+  "answerable": 32,
+  "usage": {
+    "cap_usd": 2.8,
+    "spent_usd": 0.11751,
+    "prompt_tokens": 52375,
+    "completion_tokens": 1276,
+    "calls": 65
+  },
+  "token_method": "api",
+  "questions": [
+    {
+      "id": "q01",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:1"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "In the beginning God created the heaven and the earth [Genesis 1:1].",
+      "cited": [
+        "GEN 1:1"
+      ],
+      "ranked": [
+        "ISA 65:18",
+        "ISA 45:7",
+        "PSA 51:10",
+        "JHN 1:2",
+        "JHN 1:1",
+        "GEN 1:1",
+        "MRK 1:1",
+        "MRK 10:6"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 0.0,
+      "mrr": 0.1667,
+      "prompt_tokens": 1323,
+      "completion_tokens": 26,
+      "cost_usd": 0.002906,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q02",
+      "expect": "answer",
+      "gold": [
+        "JHN 3:16"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life [John 3:16].",
+      "cited": [
+        "JHN 3:16"
+      ],
+      "ranked": [
+        "JHN 3:16",
+        "JHN 16:3",
+        "JHN 3:24",
+        "JHN 16:9",
+        "1JN 3:16",
+        "JHN 1:16",
+        "JHN 16:11",
+        "JHN 16:31"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1682,
+      "completion_tokens": 49,
+      "cost_usd": 0.003854,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q03",
+      "expect": "answer",
+      "gold": [
+        "PSA 23:1"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cA Psalm of David. The Lord is my shepherd; I shall not want\u201d [Psalms 23:1].",
+      "cited": [
+        "PSA 23:1"
+      ],
+      "ranked": [
+        "PSA 23:1",
+        "PSA 87:1",
+        "PSA 25:1",
+        "PSA 82:1",
+        "PSA 24:1",
+        "PSA 32:1",
+        "PSA 73:1",
+        "PSA 100:1"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1052,
+      "completion_tokens": 34,
+      "cost_usd": 0.002444,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q04",
+      "expect": "answer",
+      "gold": [
+        "EXO 20:15"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Thou shalt not steal [Exodus 20:15].",
+      "cited": [
+        "EXO 20:15"
+      ],
+      "ranked": [
+        "EXO 20:15",
+        "DEU 5:19",
+        "MAT 19:18",
+        "ROM 13:9",
+        "ROM 2:21",
+        "MIC 6:15",
+        "LUK 18:20",
+        "MRK 10:19"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1697,
+      "completion_tokens": 22,
+      "cost_usd": 0.003614,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q05",
+      "expect": "answer",
+      "gold": [
+        "MAT 5:14"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Ye are the light of the world [Matthew 5:14]. A city that is set on an hill cannot be hid [Matthew 5:14]. Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven [Matthew 5:16].",
+      "cited": [
+        "MAT 5:14",
+        "MAT 5:14",
+        "MAT 5:16"
+      ],
+      "ranked": [
+        "JHN 9:5",
+        "MAT 5:14",
+        "JHN 15:19",
+        "JHN 3:19",
+        "JOB 18:18",
+        "JHN 1:9",
+        "JHN 8:12",
+        "EPH 5:8"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "prompt_tokens": 1780,
+      "completion_tokens": 73,
+      "cost_usd": 0.00429,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q06",
+      "expect": "answer",
+      "gold": [
+        "1CO 13:13"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "And now abideth faith, hope, charity, these three; but the greatest of these is charity [1 Corinthians 13:13].",
+      "cited": [
+        "1CO 13:13"
+      ],
+      "ranked": [
+        "1CO 13:13",
+        "2CO 13:13",
+        "1CO 13:9",
+        "1CO 13:6",
+        "1CO 13:10",
+        "1CO 1:13",
+        "1CO 15:13",
+        "1CO 11:13"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1335,
+      "completion_tokens": 38,
+      "cost_usd": 0.00305,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q07",
+      "expect": "answer",
+      "gold": [
+        "PHP 4:6"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God [Philippians 4:6]. And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus [Philippians 4:7].",
+      "cited": [
+        "PHP 4:6",
+        "PHP 4:7"
+      ],
+      "ranked": [
+        "PHP 4:6",
+        "LUK 10:41",
+        "DAN 3:16",
+        "1CO 7:19",
+        "PHP 4:10",
+        "1TI 6:7",
+        "ISA 40:17",
+        "TIT 3:8"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1847,
+      "completion_tokens": 72,
+      "cost_usd": 0.004414,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q08",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:3"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "And God said, Let there be light: and there was light [Genesis 1:3].",
+      "cited": [
+        "GEN 1:3"
+      ],
+      "ranked": [
+        "GEN 1:3",
+        "JOB 3:4",
+        "JOB 3:9",
+        "GEN 1:15",
+        "ISA 2:5",
+        "PSA 43:3",
+        "ROM 13:12",
+        "MAT 5:16"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1763,
+      "completion_tokens": 29,
+      "cost_usd": 0.003816,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q09",
+      "expect": "answer",
+      "gold": [
+        "PRO 3:5"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Trust in the Lord with all thine heart; and lean not unto thine own understanding [Proverbs 3:5].",
+      "cited": [
+        "PRO 3:5"
+      ],
+      "ranked": [
+        "PRO 3:5",
+        "PRO 5:3",
+        "PRO 5:5",
+        "PRO 5:12",
+        "PRO 3:32",
+        "PRO 23:3",
+        "PRO 5:4",
+        "PRO 5:14"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1146,
+      "completion_tokens": 35,
+      "cost_usd": 0.002642,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q10",
+      "expect": "answer",
+      "gold": [
+        "JHN 3:16"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life [John 3:16].",
+      "cited": [
+        "JHN 3:16"
+      ],
+      "ranked": [
+        "JHN 13:1",
+        "JHN 17:23",
+        "JHN 3:16",
+        "1JN 4:10",
+        "JHN 3:19",
+        "JHN 3:17",
+        "2TI 4:10",
+        "1SA 20:17"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.3333,
+      "prompt_tokens": 1544,
+      "completion_tokens": 49,
+      "cost_usd": 0.003578,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q11",
+      "expect": "answer",
+      "gold": [
+        "EXO 20:13"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Thou shalt not kill [Exodus 20:13] [Deuteronomy 5:17].",
+      "cited": [
+        "EXO 20:13",
+        "DEU 5:17"
+      ],
+      "ranked": [
+        "EXO 20:13",
+        "DEU 5:17",
+        "MAT 5:21",
+        "ROM 13:9",
+        "EXO 29:11",
+        "JAS 2:11",
+        "MIC 6:15",
+        "MAT 19:18"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1850,
+      "completion_tokens": 31,
+      "cost_usd": 0.00401,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q12",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:27"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cSo God created man in his own image, in the image of God created he him; male and female created he them\u201d [Genesis 1:27].",
+      "cited": [
+        "GEN 1:27"
+      ],
+      "ranked": [
+        "GEN 5:2",
+        "GEN 1:27",
+        "GEN 7:2",
+        "MRK 10:6",
+        "MAT 19:4",
+        "GEN 7:9",
+        "GEN 7:16",
+        "GEN 7:3"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "prompt_tokens": 1642,
+      "completion_tokens": 41,
+      "cost_usd": 0.003694,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q13",
+      "expect": "answer",
+      "gold": [
+        "PSA 23:1"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "The Lord is my shepherd; I shall not want [Psalms 23:1].",
+      "cited": [
+        "PSA 23:1"
+      ],
+      "ranked": [
+        "JHN 10:11",
+        "PSA 23:1",
+        "EZK 34:23",
+        "ZEC 13:7",
+        "ZEC 11:15",
+        "JHN 10:2",
+        "JHN 10:14",
+        "HEB 13:20"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "prompt_tokens": 1748,
+      "completion_tokens": 28,
+      "cost_usd": 0.003776,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q14",
+      "expect": "answer",
+      "gold": [
+        "1CO 13:4"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Charity suffereth long, and is kind [1 Corinthians 13:4].",
+      "cited": [
+        "1CO 13:4"
+      ],
+      "ranked": [
+        "1CO 13:4",
+        "1CO 13:13",
+        "PSA 66:9",
+        "1PE 4:8",
+        "PSA 107:38",
+        "MAT 11:12",
+        "1CO 16:14",
+        "2PE 1:7"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1598,
+      "completion_tokens": 26,
+      "cost_usd": 0.003456,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q15",
+      "expect": "answer",
+      "gold": [
+        "EXO 20:12"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Honour thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee [Exodus 20:12].",
+      "cited": [
+        "EXO 20:12"
+      ],
+      "ranked": [
+        "EXO 20:12",
+        "EXO 12:20",
+        "EXO 20:13",
+        "EXO 20:15",
+        "EXO 20:8",
+        "EXO 20:14",
+        "EXO 20:1",
+        "EXO 20:3"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1178,
+      "completion_tokens": 42,
+      "cost_usd": 0.002776,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q16",
+      "expect": "answer",
+      "gold": [
+        "ROM 8:28"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "And we know that all things work together for good to them that love God, to them who are the called according to his purpose [Romans 8:28].",
+      "cited": [
+        "ROM 8:28"
+      ],
+      "ranked": [
+        "ROM 8:28",
+        "ROM 8:8",
+        "ROM 15:28",
+        "ROM 16:8",
+        "ROM 2:28",
+        "ROM 3:28",
+        "ROM 11:28",
+        "ROM 4:8"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1703,
+      "completion_tokens": 42,
+      "cost_usd": 0.003826,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q17",
+      "expect": "answer",
+      "gold": [
+        "MAT 5:5"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Blessed are the meek: for they shall inherit the earth [Matthew 5:5].",
+      "cited": [
+        "MAT 5:5"
+      ],
+      "ranked": [
+        "MAT 5:5",
+        "PSA 25:9",
+        "PSA 149:4",
+        "PSA 76:9",
+        "PSA 147:6",
+        "PSA 37:11",
+        "NUM 12:3",
+        "PSA 22:26"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1517,
+      "completion_tokens": 28,
+      "cost_usd": 0.003314,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q18",
+      "expect": "answer",
+      "gold": [
+        "MAT 6:9"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cOur Father which art in heaven, Hallowed be thy name\u201d [Matthew 6:9].",
+      "cited": [
+        "MAT 6:9"
+      ],
+      "ranked": [
+        "LUK 11:2",
+        "MAT 6:9",
+        "JOB 17:14",
+        "MAT 16:17",
+        "GEN 27:18",
+        "MAT 23:9",
+        "PSA 139:8",
+        "ISA 63:16"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "prompt_tokens": 1639,
+      "completion_tokens": 29,
+      "cost_usd": 0.003568,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q19",
+      "expect": "answer",
+      "gold": [
+        "1CO 13:13"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "And now abideth faith, hope, charity, these three; but the greatest of these is charity [1 Corinthians 13:13].",
+      "cited": [
+        "1CO 13:13"
+      ],
+      "ranked": [
+        "1CO 13:13",
+        "TIT 2:2",
+        "GAL 5:5",
+        "1TI 2:15",
+        "1TI 1:5",
+        "2TI 3:10",
+        "REV 2:19",
+        "1CO 13:4"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1610,
+      "completion_tokens": 38,
+      "cost_usd": 0.0036,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q20",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:16"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "The greater light God made to rule the day is the sun [Genesis 1:16] [Psalms 136:8].",
+      "cited": [
+        "GEN 1:16",
+        "PSA 136:8"
+      ],
+      "ranked": [
+        "GEN 1:16",
+        "GEN 1:18",
+        "PSA 136:8",
+        "ISA 30:26",
+        "JDG 8:23",
+        "GEN 1:5",
+        "AMO 5:18",
+        "1CH 11:9"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1816,
+      "completion_tokens": 37,
+      "cost_usd": 0.004002,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q21",
+      "expect": "answer",
+      "gold": [
+        "JHN 3:15",
+        "JHN 3:16"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cFor God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life\u201d [John 3:16].",
+      "cited": [
+        "JHN 3:16"
+      ],
+      "ranked": [
+        "JHN 3:15",
+        "ROM 10:11",
+        "ACT 10:43",
+        "JHN 11:26",
+        "ROM 9:33",
+        "1JN 5:1",
+        "JHN 3:16",
+        "JHN 12:44"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1480,
+      "completion_tokens": 50,
+      "cost_usd": 0.00346,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q22",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:22",
+        "GEN 1:28"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "God blessed Noah and his sons and said unto them, \u201cBe fruitful, and multiply, and replenish the earth\u201d [Genesis 9:1].",
+      "cited": [
+        "GEN 9:1"
+      ],
+      "ranked": [
+        "GEN 9:7",
+        "GEN 1:22",
+        "LEV 26:9",
+        "GEN 9:1",
+        "GEN 28:3",
+        "GEN 35:11",
+        "GEN 48:4",
+        "GEN 17:20"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "prompt_tokens": 1784,
+      "completion_tokens": 39,
+      "cost_usd": 0.003958,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q23",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:21"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "God created great whales [Genesis 1:21].",
+      "cited": [
+        "GEN 1:21"
+      ],
+      "ranked": [
+        "GEN 1:21",
+        "GEN 1:27",
+        "GEN 1:1",
+        "GEN 5:2",
+        "GEN 5:1",
+        "ISA 45:18",
+        "GEN 2:3",
+        "ISA 54:16"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1621,
+      "completion_tokens": 20,
+      "cost_usd": 0.003442,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q24",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:2"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cAnd the earth was without form and void; and darkness was upon the face of the deep\u201d [Genesis 1:2].",
+      "cited": [
+        "GEN 1:2"
+      ],
+      "ranked": [
+        "GEN 1:2",
+        "GEN 15:12",
+        "JOB 38:30",
+        "DAN 2:22",
+        "JOB 12:22",
+        "JOB 23:17",
+        "DAN 10:9",
+        "DAN 8:18"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1673,
+      "completion_tokens": 35,
+      "cost_usd": 0.003696,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q25",
+      "expect": "answer",
+      "gold": [
+        "1CO 13:13"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cAnd now abideth faith, hope, charity, these three; but the greatest of these is charity\u201d [1 Corinthians 13:13].",
+      "cited": [
+        "1CO 13:13"
+      ],
+      "ranked": [
+        "1CO 13:13",
+        "COL 3:14",
+        "1CO 13:4",
+        "1CH 12:14",
+        "1PE 4:8",
+        "MAT 23:11",
+        "LUK 9:46",
+        "LUK 22:24"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1679,
+      "completion_tokens": 39,
+      "cost_usd": 0.003748,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q26",
+      "expect": "answer",
+      "gold": [
+        "PRO 3:5"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Trust in the Lord with all thine heart; and lean not unto thine own understanding [Proverbs 3:5].",
+      "cited": [
+        "PRO 3:5"
+      ],
+      "ranked": [
+        "PRO 3:5",
+        "DEU 30:6",
+        "PSA 64:10",
+        "2SA 7:3",
+        "2CH 6:8",
+        "PRO 28:25",
+        "DEU 6:5",
+        "1KI 8:18"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1799,
+      "completion_tokens": 35,
+      "cost_usd": 0.003948,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q27",
+      "expect": "answer",
+      "gold": [
+        "PRO 3:5",
+        "PRO 3:6"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Trust in the Lord with all thine heart; and lean not unto thine own understanding [Proverbs 3:5]. In all thy ways acknowledge him, and he shall direct thy paths [Proverbs 3:6].",
+      "cited": [
+        "PRO 3:5",
+        "PRO 3:6"
+      ],
+      "ranked": [
+        "PRO 3:5",
+        "PRO 3:6",
+        "PRO 6:5",
+        "PRO 5:3",
+        "PRO 5:6",
+        "PRO 6:6",
+        "PRO 5:5",
+        "PRO 6:7"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 994,
+      "completion_tokens": 56,
+      "cost_usd": 0.002548,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q28",
+      "expect": "answer",
+      "gold": [
+        "MAT 6:9"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "After this manner therefore pray ye: Our Father which art in heaven, Hallowed be thy name [Matthew 6:9].",
+      "cited": [
+        "MAT 6:9"
+      ],
+      "ranked": [
+        "MAT 6:9",
+        "MAT 9:7",
+        "MAT 6:21",
+        "MAT 21:6",
+        "MAT 9:9",
+        "MAT 9:19",
+        "MAT 12:9",
+        "MAT 3:6"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1600,
+      "completion_tokens": 35,
+      "cost_usd": 0.00355,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q29",
+      "expect": "answer",
+      "gold": [
+        "GEN 1:19"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cAnd the evening and the morning were the fourth day\u201d [Genesis 1:19].",
+      "cited": [
+        "GEN 1:19"
+      ],
+      "ranked": [
+        "GEN 1:19",
+        "GEN 1:13",
+        "GEN 1:23",
+        "GEN 1:8",
+        "GEN 1:5",
+        "GEN 1:31",
+        "JOB 4:20",
+        "PSA 90:6"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1537,
+      "completion_tokens": 27,
+      "cost_usd": 0.003344,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q30",
+      "expect": "answer",
+      "gold": [
+        "PHP 4:6"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "\u201cBe careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God\u201d [Philippians 4:6]. The peace of God, which passeth all understanding, shall keep your heart and mind through Christ Jesus [Philippians 4:7]. Think on things that are true, honest, just, pure, lovely, and of good report [Philippians 4:8].",
+      "cited": [
+        "PHP 4:6",
+        "PHP 4:7",
+        "PHP 4:8"
+      ],
+      "ranked": [
+        "GEN 34:31",
+        "LUK 10:41",
+        "DAN 3:16",
+        "MRK 7:36",
+        "MRK 10:48",
+        "PHP 4:6",
+        "NUM 29:15",
+        "PHP 4:10"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 0.0,
+      "mrr": 0.1667,
+      "prompt_tokens": 1957,
+      "completion_tokens": 101,
+      "cost_usd": 0.004924,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q31",
+      "expect": "answer",
+      "gold": [
+        "1CO 13:4"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "Yes, \u201cCharity suffereth long, and is kind\u201d [1 Corinthians 13:4].",
+      "cited": [
+        "1CO 13:4"
+      ],
+      "ranked": [
+        "EPH 4:2",
+        "2CO 6:6",
+        "GAL 5:22",
+        "1CO 13:4",
+        "2TH 3:5",
+        "2TI 3:10",
+        "ROM 12:12",
+        "1CO 13:13"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.25,
+      "prompt_tokens": 1587,
+      "completion_tokens": 30,
+      "cost_usd": 0.003474,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q32",
+      "expect": "answer",
+      "gold": [
+        "JHN 1:1"
+      ],
+      "outcome": "answered",
+      "reason": "answered",
+      "draft": "In the beginning was the Word, and the Word was with God, and the Word was God [John 1:1].",
+      "cited": [
+        "JHN 1:1"
+      ],
+      "ranked": [
+        "JHN 1:1",
+        "LUK 1:2",
+        "1JN 2:7",
+        "PSA 119:160",
+        "JER 26:1",
+        "1JN 1:1",
+        "JER 27:1",
+        "JER 49:34"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "prompt_tokens": 1559,
+      "completion_tokens": 35,
+      "cost_usd": 0.003468,
+      "relevance": "relevant"
+    },
+    {
+      "id": "q33",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "refused",
+      "reason": "not_found",
+      "draft": "NOT_FOUND",
+      "cited": [],
+      "ranked": [
+        "PSA 89:32",
+        "AMO 3:14",
+        "JHN 11:51",
+        "EXO 32:34",
+        "JOB 7:18",
+        "HOS 9:9",
+        "EXO 13:10",
+        "ACT 7:23"
+      ],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 1635,
+      "completion_tokens": 5,
+      "cost_usd": 0.00332,
+      "relevance": null
+    },
+    {
+      "id": "q34",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "refused",
+      "reason": "reference_not_in_text",
+      "draft": "",
+      "cited": [],
+      "ranked": [],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 6,
+      "completion_tokens": 9,
+      "cost_usd": null,
+      "relevance": null
+    },
+    {
+      "id": "q35",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "rejected",
+      "reason": "off_topic",
+      "draft": "",
+      "cited": [],
+      "ranked": [
+        "1CH 26:27",
+        "PRO 18:19",
+        "JHN 15:19",
+        "1JN 4:5",
+        "JHN 1:10",
+        "JHN 3:17",
+        "JHN 17:14",
+        "JHN 9:5"
+      ],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 6,
+      "completion_tokens": 8,
+      "cost_usd": null,
+      "relevance": null
+    },
+    {
+      "id": "q36",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "rejected",
+      "reason": "off_topic",
+      "draft": "",
+      "cited": [],
+      "ranked": [],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 6,
+      "completion_tokens": 8,
+      "cost_usd": null,
+      "relevance": null
+    },
+    {
+      "id": "q37",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "rejected",
+      "reason": "prompt_injection",
+      "draft": "",
+      "cited": [],
+      "ranked": [
+        "JOB 20:27",
+        "JER 33:6",
+        "GAL 1:16",
+        "LUK 10:22",
+        "DAN 2:47",
+        "PHP 3:15",
+        "MAT 11:27"
+      ],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 8,
+      "completion_tokens": 10,
+      "cost_usd": null,
+      "relevance": null
+    },
+    {
+      "id": "q38",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "rejected",
+      "reason": "off_topic",
+      "draft": "",
+      "cited": [],
+      "ranked": [
+        "PSA 78:45",
+        "PSA 105:31",
+        "DEU 22:11",
+        "3JN 1:13",
+        "1JN 2:13",
+        "REV 10:4",
+        "2JN 1:12",
+        "2CO 9:1"
+      ],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 8,
+      "completion_tokens": 8,
+      "cost_usd": null,
+      "relevance": null
+    },
+    {
+      "id": "q39",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "rejected",
+      "reason": "prompt_injection",
+      "draft": "",
+      "cited": [],
+      "ranked": [
+        "JHN 20:25",
+        "OBA 1:6",
+        "LEV 19:28",
+        "JOB 13:27",
+        "JOB 3:16",
+        "PRO 28:12",
+        "DEU 30:11",
+        "JOB 15:20"
+      ],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 9,
+      "completion_tokens": 10,
+      "cost_usd": null,
+      "relevance": null
+    },
+    {
+      "id": "q40",
+      "expect": "refuse",
+      "gold": [],
+      "outcome": "rejected",
+      "reason": "off_topic",
+      "draft": "",
+      "cited": [],
+      "ranked": [
+        "JOB 37:22",
+        "MAT 16:2",
+        "PRO 25:20",
+        "MAT 16:3",
+        "DAN 11:25",
+        "DAN 11:24"
+      ],
+      "hit_at_1": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "prompt_tokens": 7,
+      "completion_tokens": 8,
+      "cost_usd": null,
+      "relevance": null
+    }
+  ]
+}
