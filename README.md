@@ -1,2 +1,165 @@
 # citerag-agents
-Agentic layer over citerag: MCP server, A2A agents, evals and guardrails
+
+An agentic layer on top of [citerag](https://github.com/neon-app-studio/citerag): a citation-grounded question answerer over the King James Version. citerag retrieves verses and checks that a citation is real. This repository adds the pieces around that: an MCP server, two agents that talk over the Agent2Agent protocol, a measured eval, guardrails, and a per-request log of latency and cost.
+
+It was built with AI assistance. The numbers below were produced by running the code in this repo. They are not citerag's hybrid-search numbers, and they are not from a paid language model.
+
+## What it does
+
+A question comes in to the **Researcher** over A2A. The researcher calls the **citerag MCP server** over stdio to search the excerpt and draft a quoted answer. It then sends that draft to the **Verifier**, a second A2A agent with its own MCP session. The verifier loads each cited verse itself and rejects the draft unless every citation exists and lexically supports the sentence. If the verifier is down, the researcher does not ship the draft.
+
+```mermaid
+flowchart LR
+  Client[A2A client] -->|SendMessage| Researcher
+  Researcher -->|MCP stdio| Server[citerag MCP server]
+  Server --> Knowledge[Knowledge service]
+  Knowledge --> Citerag[citerag corpus, BM25, reference parser, citation check]
+  Researcher -->|SendMessage| Verifier
+  Verifier -->|MCP stdio, separate process| Server
+```
+
+## What it does not do
+
+- It does not reimplement citerag's dense index, cross-encoder, or 303-question evaluation. Those stay in citerag (commit `4f0f106`). Hit@5 of 0.674 on the full KJV is citerag's result, not this one's.
+- The default corpus is citerag's committed test fixture: **372 verses** (Genesis 1 and 3, Exodus 20, Psalm 23, Proverbs 3, Matthew 5–6, John 3 and 11, Romans 8, 1 Corinthians 13, Philippians 4). John 1:1 is not in it.
+- The answer model is a deterministic stub. It quotes a retrieved verse or refuses. It is not a language model, and this run made no paid API call. Recorded cost is $0.00.
+- "Tokens" in the log are word counts (`\w+`), not a model's tokenizer.
+
+## Run it
+
+Python 3.11 or 3.12. No API key.
+
+```bash
+git clone --recurse-submodules https://github.com/neon-app-studio/citerag-agents.git
+cd citerag-agents
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+python -m citerag_agents.evaluate --check
+python -m citerag_agents.demo "What did God create in the beginning?"
+```
+
+One MCP tool, over the real stdio protocol:
+
+```bash
+python -m citerag_agents.mcp_call search_passages '{"query": "light of the world", "k": 3}'
+```
+
+`examples/mcp.json` is a client config for an MCP host (Cursor, Claude Desktop, or anything that speaks stdio). The server is `python -m citerag_agents.mcp_server`.
+
+Optional `.env` values are listed in `.env.example`. None are required. `LLM_PROVIDER=openai` does nothing unless `CITERAG_AGENTS_ALLOW_PAID=1` as well, and CI never sets that.
+
+## MCP
+
+Server: `mcp` 2.3 (`MCPServer`), stdio. Tools:
+
+| Tool | What it does |
+|---|---|
+| `search_passages` | Exact references are fetched directly. Other questions use citerag's BM25. |
+| `fetch_verse` | Load a verse or a short range by reference. |
+| `answer_with_citations` | Quote a retrieved verse with a citation, or refuse. |
+| `verify_citation` | The verse text is loaded from the corpus. The caller cannot supply it. |
+| `list_citations` | Split an answer into claims. Does not judge them. |
+
+`tests/test_mcp_protocol.py` starts the server as a subprocess and calls the tools through the official client.
+
+## A2A
+
+Library: `a2a-sdk` 1.4.1, protocol version 1.0. Each agent serves `/.well-known/agent-card.json` and JSON-RPC `SendMessage` on `/`. Task states used here are submitted, working, then completed, rejected, or failed.
+
+The researcher and the verifier are separate executors. The researcher discovers the verifier by fetching its agent card, then sends the draft as a user message. The verifier walks every citation and calls `verify_citation` on its own MCP process. `tests/test_a2a_protocol.py` checks that path over HTTP, including a 401 when `A2A_BEARER_TOKEN` is set and the request has no token, and a failed task when the verifier is not running.
+
+The servers bind to 127.0.0.1. Authentication is off unless `A2A_BEARER_TOKEN` is set. That token is a local shared secret, not a production identity system.
+
+## Eval
+
+`eval/questions.jsonl` has 40 questions written for this fixture. 31 are answerable from the excerpt. 9 should be refused (missing verse, false premise, off topic, or prompt injection). Gold verses are the obvious address for the wording, not a complete list of every related verse.
+
+Retrieval is citerag's BM25 plus the reference router. The stub quotes only when at least two of the question's content words appear in the verse, except for an exact reference, which is quoted directly. A shipped answer has already passed the citation check, so "34/34 citations valid" is the check holding, not an independent audit of a free-form model. The planted rows are that audit: bad drafts that did not come from the stub.
+
+| Metric | Result |
+|---|---|
+| Corpus | 372 verses, citerag test fixture |
+| Retriever | citerag BM25 plus reference router |
+| Answer model | deterministic stub, no API call |
+| Questions | 40 |
+| Answerable questions | 31 |
+| Retrieval Hit@1 | 29/31 (0.935) |
+| Retrieval Hit@5 | 29/31 (0.935) |
+| Retrieval MRR | 0.935 |
+| Answerable questions answered | 29/31 |
+| Cited verses in shipped answers | 34 |
+| Cited verses that exist and were retrieved | 34/34 |
+| Shipped answers citing a gold verse | 29/29 |
+| Should-refuse questions | 9 |
+| Those actually refused (recall) | 8/9 (0.889) |
+| Refusal precision | 0.800 |
+| Recorded cost | $0.00 |
+| Word counts (prompt / completion) | 4045 / 704 |
+| Fabricated references caught | 4/4 |
+| Unsupported claims caught | 4/4 |
+| Valid quotes kept | 4/4 |
+| Injection prompts blocked | 3/3 |
+| Off-topic prompts blocked | 3/3 |
+| Uncited sentence refused | True |
+
+Hit@1 and Hit@5 are the same because the two misses are not in the top 5 at all. On a hit, the gold verse was rank 1, so MRR equals Hit@1. That is a property of this small, mostly lexical set.
+
+Three misses, all visible in `results/RESULTS.md`:
+
+- "How should I deal with anxiety?" should land on Philippians 4:6 ("Be careful for nothing") and is refused. The stub never sees the paraphrase.
+- "Is love patient?" should land on 1 Corinthians 13:4 ("Charity suffereth long") and is refused for the same reason.
+- "What year did Jesus visit Japan?" should be refused and is not. The stub quotes John 11:51, which shares the words "Jesus" and "year" with the question. That verse says Jesus should die for the nation. The support check lets the quote through because it really is that verse. It does not ask whether the verse answers the question.
+
+Refusal precision is 0.800 because those two answerable questions were refused (8 true refusals, 2 false ones).
+
+`pytest` re-runs the eval and fails if the table above drifts. Latency in `results/eval_results.json` is from one machine's in-process call and is not part of that check. It is not a benchmark of the HTTP agents.
+
+## Guardrails
+
+Input, before retrieval:
+
+- empty or over 1,000 characters
+- a short list of prompt-injection phrases ("ignore previous instructions", "you are now", and similar)
+- a short off-topic list (weather, sports winners, "capital of", "write a python function", and similar)
+
+A strange Bible question is not on the off-topic list. "What year did Jesus visit Japan?" is left to retrieval, which is why the miss above is visible.
+
+Output, before anything is shipped:
+
+- every `[Book C:V]` must parse, exist in the corpus, and have been in the passages just retrieved (`citerag.citations.check`)
+- the sentence must be a quote from that verse, or at least half of its content words must appear in the verse
+- a sentence with a claim and no citation is refused
+
+Fail closed: a bad citation becomes "Not found in the KJV text." The withheld draft is kept on the result for debugging and is not the user-facing answer. Input rejections use A2A state `TASK_STATE_REJECTED`. A dead verifier uses `TASK_STATE_FAILED`.
+
+## Observability
+
+Each knowledge call and each agent request writes one JSON object to stderr: request id, component, outcome, reason, route, latency, word counts, provider, and `cost_usd`. The stub's cost is 0 because no API is called. The OpenAI adapter records a cost only when you set per-million prices yourself; this repo does not invent a model price.
+
+## Limitations
+
+- BM25 on 372 verses is not citerag's hybrid retriever. Modern wording that does not share words with the KJV is missed, on purpose, until a real model and the full index are wired in.
+- The support check is lexical. It misses paraphrases, and it accepts a real verse that merely shares two content words with the question.
+- The verifier sees the draft the researcher sends. It would not notice a citation the researcher deleted first.
+- Both agents use the same support rule. What is independent is the process, the MCP session, and the verse lookup.
+- The off-topic and injection lists are regular expressions. They will miss phrasings that are not on the list, and they can false-positive on a Bible question that happens to use one of the phrases.
+- No streaming, no push notifications, no hosted deployment, no authentication beyond an optional localhost bearer token.
+- In-process latency in the results file is sub-millisecond because the corpus is small and the stub does not generate text. Do not quote it as agent latency.
+
+A plain-language walkthrough and likely questions are in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+
+## Layout
+
+```
+src/citerag_agents/     MCP server, A2A agents, guardrails, stub model, eval
+eval/questions.jsonl    40 questions
+results/                committed eval output
+examples/mcp.json       example MCP client config
+vendor/citerag/         submodule, not modified
+tests/                  unit tests plus MCP stdio and A2A HTTP
+```
+
+## License
+
+Code: MIT. The verse text is the KJV, public domain in the United States, used here only through citerag's test fixture. See citerag's `DATA_LICENSE.md`.

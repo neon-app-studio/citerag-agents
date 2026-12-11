@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "citerag": {
+      "command": "python",
+      "args": ["-m", "citerag_agents.mcp_server"],
+      "env": {
+        "LLM_PROVIDER": "stub"
+      }
+    }
+  }
+}
