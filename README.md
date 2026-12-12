@@ -24,7 +24,7 @@ flowchart LR
 
 ## What it does not do
 
-- It does not reimplement citerag's dense index, cross-encoder, or 303-question evaluation. Those stay in citerag (commit `4f0f106`). Hit@5 of 0.674 on the full KJV is citerag's result, not this one's.
+- It does not reimplement citerag's dense index, cross-encoder, or 303-question evaluation. Those stay in citerag (commit `71c67ca`). Hit@5 of 0.674 on the full KJV is citerag's result, not this one's.
 - The default corpus is citerag's committed test fixture: **372 verses** (Genesis 1 and 3, Exodus 20, Psalm 23, Proverbs 3, Matthew 5–6, John 3 and 11, Romans 8, 1 Corinthians 13, Philippians 4). John 1:1 is not in it.
 - In the default offline mode, the answer model is a deterministic stub. It quotes a retrieved verse or refuses. It is not a language model, and the offline run makes no paid API call. Its recorded cost is $0.00. The paid full-KJV run is separate; see [Results: paid full-KJV run](#results-paid-full-kjv-run).
 - "Tokens" in the log are word counts (`\w+`), not a model's tokenizer.
