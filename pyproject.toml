@@ -5,7 +5,7 @@ description = "Agentic layer over citerag: an MCP server, A2A researcher and ver
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "neon-app-studio" }]
+authors = [{ name = "Neon Orbital LLC" }]
 dependencies = [
   "mcp==2.3.0",
   "a2a-sdk[http-server]==1.4.1",

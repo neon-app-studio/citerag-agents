@@ -8,7 +8,7 @@ citerag already answers a question from the King James Version and checks that e
 
 ## The pieces
 
-**citerag** is a separate repository, pinned as `vendor/citerag` at commit `2f2bf02`. This repo imports it. It does not copy the retrieval code. The parts used here are the verse loader, the BM25 keyword index, the reference parser (`John 3:16`), and the citation checker.
+**citerag** is a separate repository, pinned as `vendor/citerag` at commit `e394328`. This repo imports it. It does not copy the retrieval code. The parts used here are the verse loader, the BM25 keyword index, the reference parser (`John 3:16`), and the citation checker.
 
 **Knowledge service** is the one place that asks citerag those questions: search, fetch a verse, draft an answer, check a citation.
 
