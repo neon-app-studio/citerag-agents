@@ -1,7 +1,7 @@
 {
   "corpus_verses": 372,
   "corpus": "vendor/citerag/tests/fixtures/mini_kjv.jsonl",
-  "citerag_commit": "4f0f106943c0d5371efcbf1806a8ba7700fd271f",
+  "citerag_commit": "2f2bf02272b3f0b891b11fdb6bbc26355d2c6b91",
   "retriever": "citerag BM25 plus reference router, with KJV synonym expansion (RRF)",
   "llm": "stub-quote-v1",
   "support_rule": "contiguous quote, or at least half of the claim's content words appear in the verse",
